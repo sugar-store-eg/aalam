@@ -202,3 +202,85 @@ label{display:block;font-size:13px;color:var(--muted);margin:14px 0 6px}
 .ticker::-webkit-scrollbar{display:none}
 .ticker .tk{flex:none;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:8px 11px;font-size:11.5px;color:var(--ink2)}
 .nowbar{display:flex;align-items:center;gap:10px;background:var(--gold-soft);border:1px solid rgba(230,185,95,.25);border-radius:14px;padding:11px 13px;margin-bottom:12px;font-size:13px}
+
+/* ================= نسخة الشكل الثانية ================= */
+@font-face{
+  font-family:'Cairo';font-style:normal;font-weight:200 1000;font-display:swap;
+  src:url(fonts/cairo-arabic.woff2) format('woff2');
+  unicode-range:U+0600-06FF,U+0750-077F,U+0870-088E,U+0890-0891,U+0897-08E1,U+08E3-08FF,U+200C-200E,U+2010-2011,U+204F,U+2E41,U+FB50-FDFF,U+FE70-FE74,U+FE76-FEFC;
+}
+@font-face{
+  font-family:'Cairo';font-style:normal;font-weight:200 1000;font-display:swap;
+  src:url(fonts/cairo-latin.woff2) format('woff2');
+  unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD;
+}
+:root{
+  --bg:#070a0e; --bg2:#0a0f15;
+  --panel:#0e151d; --panel2:#131c26; --panel3:#1a2532;
+  --line:#1d2836; --line2:#2a3949;
+  --ink:#eef4fa; --ink2:#c2d0de; --muted:#8296aa;
+  --gold:#e8bd68; --gold-d:#c39337;
+}
+body{
+  font-family:'Cairo',"Segoe UI",Tahoma,system-ui,sans-serif;
+  font-size:14.5px; line-height:1.62; letter-spacing:-.1px;
+  background:radial-gradient(120% 60% at 50% 0%,#0d1520 0%,var(--bg) 55%) fixed;
+}
+h1,h2,h3{letter-spacing:-.4px}
+#app{padding:0 16px 104px}
+
+/* هيدر */
+.hdr{padding:16px 0 12px;gap:9px}
+.brand{font-size:18px;letter-spacing:-.6px;gap:9px}
+.brand .dot{width:10px;height:10px;box-shadow:0 0 0 4px rgba(232,189,104,.13),0 0 14px rgba(232,189,104,.5)}
+.chip{background:linear-gradient(180deg,#18222e,#121a23);border-color:var(--line2);padding:8px 13px;font-size:12.5px;box-shadow:0 1px 0 rgba(255,255,255,.03) inset}
+.iconbtn{width:40px;height:40px;border-radius:13px;background:linear-gradient(180deg,#18222e,#121a23);border-color:var(--line2)}
+
+/* كروت */
+.card{
+  background:linear-gradient(180deg,#101822,#0c131a);border:1px solid var(--line);
+  border-radius:20px;padding:17px;box-shadow:0 18px 36px -28px #000,0 1px 0 rgba(255,255,255,.02) inset;
+}
+.sec-title{margin:26px 0 11px;align-items:center}
+.sec-title h2{font-size:15.5px;font-weight:800}
+.sec-title .more{font-size:11.5px;color:var(--muted);background:var(--panel2);border:1px solid var(--line);padding:3px 9px;border-radius:999px}
+
+/* أزرار */
+.btn{border-radius:15px;padding:14px 16px;font-weight:700;font-size:14px;letter-spacing:-.2px}
+.btn.primary{background:linear-gradient(180deg,#f3cb77,#d9a648);color:#231a06;box-shadow:0 10px 22px -14px rgba(232,189,104,.9)}
+.btn.ghost{background:linear-gradient(180deg,#16202b,#111922);border-color:var(--line2);color:var(--ink2)}
+.btn.sm{padding:9px 13px;font-size:12.5px;border-radius:12px}
+
+/* أصناف */
+.item{padding:13px 14px;border-radius:17px;background:linear-gradient(180deg,#101822,#0d141c);border-color:var(--line)}
+.item .av{width:38px;height:38px;border-radius:50%;overflow:hidden;background:none;display:grid;place-items:center}
+.item .t{font-size:13.8px;font-weight:700}
+.item .s{font-size:11.5px;color:var(--muted);margin-top:1px}
+.pill{font-size:10.5px;padding:2px 8px;font-weight:700;letter-spacing:0}
+
+/* الخريطة */
+.mapwrap{border-radius:24px;border-color:#16212c;box-shadow:0 30px 60px -40px #000,0 0 0 1px rgba(255,255,255,.02) inset}
+.map-hint span{background:rgba(9,13,19,.86);border-color:#1e2a36;font-size:11px;font-weight:600;color:var(--ink2)}
+.nowbar{border-radius:16px;padding:12px 14px;font-size:13px;background:linear-gradient(90deg,rgba(232,189,104,.16),rgba(232,189,104,.05));border-color:rgba(232,189,104,.22)}
+
+/* شارة المكان + أفاتارات صغيرة */
+.place-badge{
+  width:52px;height:52px;border-radius:17px;background:linear-gradient(180deg,#16212c,#0e161f);
+  border:1px solid var(--line2);display:grid;place-items:center;font-size:24px;flex:none;
+}
+.mini-av{width:26px;height:26px;border-radius:50%;overflow:hidden;border:1.5px solid #0b1118;margin-inline-start:-7px}
+.mini-av:first-child{margin-inline-start:0}
+
+/* ناف */
+.nav{background:rgba(8,12,17,.94);border-top-color:#16212c}
+.nav-in{gap:4px}
+.nav a{font-size:10px;font-weight:700;padding:7px 2px;border-radius:13px;gap:4px}
+.nav a svg{width:22px;height:22px}
+.nav a.on{background:linear-gradient(180deg,rgba(232,189,104,.16),rgba(232,189,104,.06))}
+
+/* رصيد وبنك */
+.bal{font-size:36px;letter-spacing:-1.4px}
+.tabs button{border-radius:12px}
+
+/* شيت */
+.sheet .body{border-radius:26px 26px 0 0;background:linear-gradient(180deg,#111a24,#0c131a)}
