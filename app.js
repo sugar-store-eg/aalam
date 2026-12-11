@@ -34,6 +34,7 @@ const S = {
   wacts: [],
   kuttab: null,
   clothes: null,
+  money: null,
   voiceList: null,
   away: null,
   home: null,
@@ -857,10 +858,18 @@ function viewMarket() {
 function viewBank() {
   const me = S.me;
   return `${header()}
-  <div class="card" style="text-align:center">
-    <div class="small muted">رصيدك في البنك</div>
-    <div class="bal">${fmt(me.balance)}<small>${esc(CUR.symbol)}</small></div>
-    <div class="tiny muted">${esc(me.job_title || '')} · ${pin(me.tier)}</div>
+  <div class="card">
+    <div class="grid2">
+      <div style="text-align:center">
+        <div class="small muted">كاش في إيدك</div>
+        <div style="font-size:22px;font-weight:800;margin-top:4px">${fmt((S.money && S.money.cash) || me.balance)}<small class="muted" style="font-size:12px"> ${esc(CUR.symbol)}</small></div>
+      </div>
+      <div style="text-align:center">
+        <div class="small muted">حساب البنك</div>
+        <div style="font-size:22px;font-weight:800;margin-top:4px">${fmt((S.money && S.money.bank) || 0)}<small class="muted" style="font-size:12px"> ${esc(CUR.symbol)}</small></div>
+      </div>
+    </div>
+    <div class="tiny muted" style="text-align:center;margin-top:8px">${esc(me.job_title || '')} · ${pin(me.tier)} · إجمالي ${money((S.money && S.money.total) || me.balance)}</div>
     <div class="divider"></div>
     <div class="between"><span class="muted small">سعر الصرف</span><b>1 ${esc(CUR.symbol)} = ${egp(CUR.per_egp || 1)}</b></div>
     <div class="tiny muted" style="margin-top:6px">${esc(CUR.symbol)} هي عملة عالم — بتتكسب من الشغل والبيع، ومفيش حد بيطبعها.</div>
@@ -869,6 +878,16 @@ function viewBank() {
       <div class="between" style="margin-top:6px"><span class="muted small">خرج منك</span><b class="amt-neg">−${fmt(S.totals.out)}</b></div>
       <div class="between" style="margin-top:6px"><span class="muted small">عدد الحركات</span><b>${fmt(S.totals.count)}</b></div>` : ''}
   </div>
+  <div class="sec-title"><h2>إيداع وسحب</h2><span class="more">من إيدك للحساب والعكس</span></div>
+  <form id="f-bankmove" class="card form">
+    <label>المبلغ (${esc(CUR.symbol)})</label>
+    <input name="amount" inputmode="decimal" type="number" min="1" step="0.01" placeholder="0" required>
+    <div class="acts" style="margin-top:12px">
+      <button class="btn primary" type="submit" data-dir="in">إيداع في البنك</button>
+      <button class="btn ghost" type="submit" data-dir="out">سحب للكاش</button>
+    </div>
+    <p class="tiny muted" style="margin:10px 0 0">الفلوس اللي في البنك محفوظة، بس المشتريات والأكل والمواصلات بتتدفع كاش — اسحب الأول.</p>
+  </form>
   <div class="sec-title"><h2>تحويل فلوس</h2></div>
   <form id="f-transfer" class="card form">
     <label>رقم اللي هتحوّل له</label>
@@ -1335,6 +1354,12 @@ async function act(name, el) {
       S.wacts = r.acts || []; S.me = r.me || S.me;
       toast(r.note || 'خلصت');
       rerender();
+    } else if (name === 'bank-move') {
+      const r = await authed('al_bank_move', { p_amount: Number(el.dataset.amount), p_dir: el.dataset.dir });
+      S.money = { cash: r.cash, bank: r.bank, total: r.total };
+      S.me = r.me || S.me;
+      toast((el.dataset.dir === 'in' ? 'ودعت ' : 'سحبت ') + money(r.moved));
+      await loadBank(); render();
     } else if (name === 'clothes-buy') {
       const r = await authed('al_clothes_buy', { p_item: el.dataset.item });
       S.clothes = r; S.me = r.me || S.me;
@@ -2595,9 +2620,10 @@ async function loadMarket() {
   S.me = r.me; S.listings = r.listings || []; S.feed = r.feed || [];
 }
 async function loadBank() {
-  const [r, b] = await Promise.all([authed('al_ledger', {}), authed('al_bank_state', {})]);
+  const [r, b, m] = await Promise.all([authed('al_ledger', {}), authed('al_bank_state', {}), authed('al_money_state', {})]);
   S.me = b.me || r.me; S.ledger = r.rows || [];
   S.loanLimit = b.limit; S.loan = b.loan; S.totals = b.totals || { in: 0, out: 0, count: 0 };
+  S.money = { cash: m.cash, bank: m.bank, total: m.total };
   if (b.currency && b.currency.symbol) CUR = b.currency;
 }
 async function loadOrders() {
@@ -2859,6 +2885,18 @@ function bind() {
       await loadBank(); render();
     } catch (err) { toast(err.message, true); b.disabled = false; }
   });
+
+  const bm = root.querySelector('#f-bankmove');
+  if (bm) bm.querySelectorAll('button[data-dir]').forEach((btn) => btn.addEventListener('click', async (e) => {
+    e.preventDefault();
+    const amt = Number(bm.amount.value);
+    if (!amt || amt <= 0) { toast('اكتب مبلغ', true); return; }
+    btn.disabled = true;
+    try {
+      await act('bank-move', { dataset: { amount: String(amt), dir: btn.dataset.dir } });
+    } catch (err) { toast(err.message, true); }
+    btn.disabled = false;
+  }));
 
   const lf = root.querySelector('#f-loan');
   if (lf) lf.addEventListener('submit', async (e) => {
