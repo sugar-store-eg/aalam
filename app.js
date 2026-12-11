@@ -903,6 +903,12 @@ async function act(name, el) {
   try {
     if (name === 'event-open') {
       location.hash = '#/event';
+    } else if (name === 'event-choose') {
+      const r = await authed('al_event_choose', { p_choice: Number(el.dataset.idx) });
+      S.me = r.me;
+      toast(r.label + ' · ' + (r.delta >= 0 ? '+' : '') + Math.round(r.delta));
+      await loadEvent();
+      app().innerHTML = viewEvent(); bind();
     } else if (name === 'event-join') {
       const r = await authed('al_event_join', {});
       S.me = r.me;
@@ -1027,6 +1033,7 @@ async function loadEvent() {
   S.me = r.me;
   S.event = r.event;
   S.eventRows = r.rows || [];
+  S.eventHist = r.history || [];
 }
 
 function eventCard() {
@@ -1041,7 +1048,7 @@ function eventCard() {
         <div class="evblurb">${esc(e.blurb)}</div></div></div>
     <div class="between" style="margin-top:8px">
       <span class="tiny ${live ? 'gold' : 'muted'}">${live ? 'شغال دلوقتي · فاضل ' + mins + ' دقيقة' : soon ? 'بيبدأ بعد ' + mins + ' دقيقة' : 'خلص الليلة · بكرة ٩'}</span>
-      ${e.joined ? '<span class="pill t-ok">انت داخل</span>' : live ? '<span class="btn sm primary">ادخل الحدث</span>' : ''}
+      ${e.joined && !e.finished && live ? `<span class="pill t-ok">الجولة ${e.round} من ${e.rounds}</span>` : e.joined ? '<span class="pill t-ok">خلصت</span>' : live ? '<span class="btn sm primary">ادخل الحدث</span>' : ''}
     </div>
   </div>`;
 }
@@ -1050,17 +1057,42 @@ function viewEvent() {
   const e = S.event;
   if (!e) return `${header()}<div class="empty">مفيش حدث</div>${nav()}`;
   const live = e.phase === 'live';
+  const mins = Math.max(0, Math.round((e.seconds || 0) / 60));
+  const hist = S.eventHist || [];
   return `${header()}
   <div class="sec-title"><h2>حدث الليلة</h2><span class="more">كل يوم ٩ بالليل</span></div>
   <div class="card" style="text-align:center">
-    <div style="font-size:34px">${live ? '🔥' : '🌙'}</div>
-    <div style="font-weight:800;font-size:20px;margin-top:6px">${esc(e.title)}</div>
+    <div style="font-size:32px">${live ? '🔥' : '🌙'}</div>
+    <div style="font-weight:800;font-size:20px;margin-top:4px">${esc(e.title)}</div>
     <div class="small muted" style="margin-top:6px">${esc(e.blurb)}</div>
-    <div class="tiny ${live ? 'gold' : 'muted'}" style="margin-top:10px">${live ? 'فاضل ' + Math.max(0, Math.round(e.seconds / 60)) + ' دقيقة' : e.phase === 'soon' ? 'بيبدأ بعد ' + Math.max(0, Math.round(e.seconds / 60)) + ' دقيقة' : 'خلص — النتايج تحت'}</div>
-    ${e.joined ? '<div class="pill t-ok" style="margin-top:12px">انت داخل — نتيجتك محسوبة</div>'
-      : live ? '<button class="btn primary" style="margin-top:12px" data-act="event-join">ادخل الحدث ببلاش</button>'
-      : '<button class="btn ghost" style="margin-top:12px" disabled>الحدث مقفول</button>'}
+    <div class="tiny ${live ? 'gold' : 'muted'}" style="margin-top:8px">${live ? 'فاضل ' + mins + ' دقيقة' : e.phase === 'soon' ? 'بيبدأ بعد ' + mins + ' دقيقة' : 'خلص — النتايج تحت'}</div>
+    ${e.joined ? `<div class="pill t-ok" style="margin-top:10px">نقطتك ${Math.round(e.score || 0)}</div>` : ''}
   </div>
+
+  ${!e.joined && live ? `<button class="btn primary" style="margin-top:12px;width:100%" data-act="event-join">ادخل الحدث ببلاش</button>` : ''}
+
+  ${e.joined && live && !e.finished ? `
+    <div class="card" style="margin-top:14px;border-color:rgba(232,189,104,.35)">
+      <div class="between"><span class="tiny muted">الجولة ${e.round} من ${e.rounds}</span><span class="tiny gold">كل قرار ليه تمن</span></div>
+      <div style="font-weight:800;font-size:16px;margin-top:8px;line-height:1.5">${esc(e.prompt || '')}</div>
+      <div class="acts" style="margin-top:12px">
+        ${(e.options || []).map((label, i) => `<button class="btn ghost" data-act="event-choose" data-idx="${i}">${esc(label)}</button>`).join('')}
+      </div>
+    </div>` : ''}
+
+  ${e.joined && e.finished ? `<div class="card" style="margin-top:14px;text-align:center">
+    <div style="font-size:26px">🏁</div>
+    <div style="font-weight:800;margin-top:6px">خلصت الجولات — نتيجتك ${Math.round(e.score || 0)}</div>
+    <div class="tiny muted" style="margin-top:6px">الجوايز بتنزل ٩:٣٠ لأول ٣</div>
+  </div>` : ''}
+
+  ${hist.length ? `<div class="sec-title"><h2>قراراتك</h2></div>
+  <div class="list">${hist.map((h) => `<div class="item">
+    <div class="rank">${h.round}</div>
+    <div class="grow"><div class="t" style="white-space:normal">${esc(h.label)}</div></div>
+    <div class="end ${h.delta >= 0 ? 'gold' : 'red'}" style="font-weight:800">${h.delta >= 0 ? '+' : ''}${Math.round(h.delta)}</div>
+  </div>`).join('')}</div>` : ''}
+
   <div class="sec-title"><h2>الترتيب في الحدث</h2></div>
   <div class="list">
     ${S.eventRows.length ? S.eventRows.map((r, i) => `<div class="item${r.mine ? ' me' : ''}">
@@ -1069,7 +1101,7 @@ function viewEvent() {
       <div class="end gold" style="font-weight:800">${Math.round(r.score)}</div>
     </div>`).join('') : `<div class="empty"><span class="em">🎯</span>محدش دخل لسه — كن أول واحد</div>`}
   </div>
-  <p class="tiny muted" style="margin-top:12px">النتيجة بتتحسب من سمعتك وصحتك وشغلك وحظك — عشان كده اللي بيشتغل على نفسه بيكسب أكتر.</p>
+  <p class="tiny muted" style="margin-top:12px">كل جولة قرار، وكل قرار ليه تمن: فلوس، صحة، فضيحة، أو حبس. اللي بيقرر بسرعة وبذكاء بياخد أكتر.</p>
   ${nav()}`;
 }
 
