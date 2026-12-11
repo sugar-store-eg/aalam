@@ -284,3 +284,13 @@ h1,h2,h3{letter-spacing:-.4px}
 
 /* شيت */
 .sheet .body{border-radius:26px 26px 0 0;background:linear-gradient(180deg,#111a24,#0c131a)}
+
+/* معاينة المدينة في شاشة الترحيب */
+.hero-map{
+  margin:18px -4px 6px;border-radius:22px;overflow:hidden;position:relative;
+  border:1px solid #16212c;box-shadow:0 30px 60px -40px #000;
+  mask-image:linear-gradient(180deg,#000 55%,rgba(0,0,0,.15));
+  -webkit-mask-image:linear-gradient(180deg,#000 55%,rgba(0,0,0,.15));
+}
+.hero-map svg{display:block;width:100%;height:auto}
+.hero .logo{background:linear-gradient(160deg,#1a2635,#0c131a)}
