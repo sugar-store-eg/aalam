@@ -26,6 +26,8 @@ const S = {
   dms: [],
   chatTimer: null,
   board: { kind: 'rich', rows: [] },
+  event: null,
+  eventRows: [],
 };
 
 /* ---------------- helpers ---------------- */
@@ -489,6 +491,7 @@ function viewMap() {
   if (!me) return viewWelcome();
   return `${header()}
   <div class="nowbar" id="nowbar"></div>
+  ${eventCard()}
   <div class="mapwrap"><div id="mapbox">${mapSVG()}</div>
     <div class="map-hint"><span>دوس على مكان تروحه</span><span id="pcount">${S.players.length + 1} في العالم</span></div>
   </div>
@@ -898,7 +901,15 @@ function sheetBuy(id) {
 async function act(name, el) {
   const id = el.dataset.id, place = el.dataset.place, mode = el.dataset.mode, player = el.dataset.player;
   try {
-    if (name === 'board') {
+    if (name === 'event-open') {
+      location.hash = '#/event';
+    } else if (name === 'event-join') {
+      const r = await authed('al_event_join', {});
+      S.me = r.me;
+      toast('دخلت ' + r.title + ' — نتيجتك ' + Math.round(r.score));
+      await loadEvent();
+      app().innerHTML = viewEvent(); bind();
+    } else if (name === 'board') {
       await loadBoard(el.dataset.kind);
       app().innerHTML = viewBoard(); bind();
     } else if (name === 'dm') {
@@ -1009,6 +1020,57 @@ async function loadMe() {
   S.me = r.me;
   if (r.invites_pending > S.invites && S.invites !== 0) toast('عندك دعوة جديدة ✉️');
   S.invites = Number(r.invites_pending || 0);
+}
+
+async function loadEvent() {
+  const r = await authed('al_event_state', {});
+  S.me = r.me;
+  S.event = r.event;
+  S.eventRows = r.rows || [];
+}
+
+function eventCard() {
+  const e = S.event;
+  if (!e) return '';
+  const live = e.phase === 'live';
+  const soon = e.phase === 'soon';
+  const mins = Math.max(0, Math.round((e.seconds || 0) / 60));
+  return `<div class="evcard${live ? ' live' : ''}" data-act="event-open">
+    <div class="row"><div class="evicon">${live ? '🔥' : soon ? '⏳' : '🏁'}</div>
+      <div class="grow"><div class="evtitle">${esc(e.title)}</div>
+        <div class="evblurb">${esc(e.blurb)}</div></div></div>
+    <div class="between" style="margin-top:8px">
+      <span class="tiny ${live ? 'gold' : 'muted'}">${live ? 'شغال دلوقتي · فاضل ' + mins + ' دقيقة' : soon ? 'بيبدأ بعد ' + mins + ' دقيقة' : 'خلص الليلة · بكرة ٩'}</span>
+      ${e.joined ? '<span class="pill t-ok">انت داخل</span>' : live ? '<span class="btn sm primary">ادخل الحدث</span>' : ''}
+    </div>
+  </div>`;
+}
+
+function viewEvent() {
+  const e = S.event;
+  if (!e) return `${header()}<div class="empty">مفيش حدث</div>${nav()}`;
+  const live = e.phase === 'live';
+  return `${header()}
+  <div class="sec-title"><h2>حدث الليلة</h2><span class="more">كل يوم ٩ بالليل</span></div>
+  <div class="card" style="text-align:center">
+    <div style="font-size:34px">${live ? '🔥' : '🌙'}</div>
+    <div style="font-weight:800;font-size:20px;margin-top:6px">${esc(e.title)}</div>
+    <div class="small muted" style="margin-top:6px">${esc(e.blurb)}</div>
+    <div class="tiny ${live ? 'gold' : 'muted'}" style="margin-top:10px">${live ? 'فاضل ' + Math.max(0, Math.round(e.seconds / 60)) + ' دقيقة' : e.phase === 'soon' ? 'بيبدأ بعد ' + Math.max(0, Math.round(e.seconds / 60)) + ' دقيقة' : 'خلص — النتايج تحت'}</div>
+    ${e.joined ? '<div class="pill t-ok" style="margin-top:12px">انت داخل — نتيجتك محسوبة</div>'
+      : live ? '<button class="btn primary" style="margin-top:12px" data-act="event-join">ادخل الحدث ببلاش</button>'
+      : '<button class="btn ghost" style="margin-top:12px" disabled>الحدث مقفول</button>'}
+  </div>
+  <div class="sec-title"><h2>الترتيب في الحدث</h2></div>
+  <div class="list">
+    ${S.eventRows.length ? S.eventRows.map((r, i) => `<div class="item${r.mine ? ' me' : ''}">
+      <div class="rank">${i === 0 ? '🥇' : i === 1 ? '🥈' : i === 2 ? '🥉' : i + 1}</div>
+      <div class="grow"><div class="t">${esc(r.name)}${r.mine ? ' (انت)' : ''}</div></div>
+      <div class="end gold" style="font-weight:800">${Math.round(r.score)}</div>
+    </div>`).join('') : `<div class="empty"><span class="em">🎯</span>محدش دخل لسه — كن أول واحد</div>`}
+  </div>
+  <p class="tiny muted" style="margin-top:12px">النتيجة بتتحسب من سمعتك وصحتك وشغلك وحظك — عشان كده اللي بيشتغل على نفسه بيكسب أكتر.</p>
+  ${nav()}`;
 }
 
 async function loadBoard(kind) {
@@ -1159,6 +1221,7 @@ async function render() {
 
     if (page === 'map') {
       await refreshMap();
+      try { await loadEvent(); } catch (e) { }
       if (!S.me) { app().innerHTML = viewWelcome(); bind(); return; }
       app().innerHTML = viewMap(); bind();
       paintMap();
@@ -1201,6 +1264,11 @@ async function render() {
     if (page === 'invites') {
       await loadInvites();
       app().innerHTML = viewInvites(); bind();
+      return;
+    }
+    if (page === 'event') {
+      await loadEvent();
+      app().innerHTML = viewEvent(); bind();
       return;
     }
     if (page === 'board') {
