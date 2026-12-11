@@ -668,17 +668,42 @@ function viewInvites() {
 function viewPlace(key) {
   const p = S.places.find((x) => x.key === key);
   if (!p) return viewMap();
+  const me = S.me || {};
+  const accent = PLACE_ACCENT[key] || '#2a3a4b';
   const here = S.players.filter((x) => x.place === key && !x.moving_to);
+  const iAmHere = me.place === key && !me.moving_to;
+  const others = S.places.filter((x) => x.key !== key);
+  const a = placePos(me.place);
+  const travel = others.map((x) => {
+    const b = placePos(x.key);
+    const dist = a && b ? Math.hypot(a.x - b.x, a.y - b.y) : 40;
+    return { x, walkS: Math.max(6, Math.round(6 + dist * 0.35)), fare: Math.max(10, Math.round(8 + dist * 0.6)) };
+  });
   return `${header()}
-  <div class="card">
-    <div class="row"><div class="av" style="width:46px;height:46px;border-radius:14px;background:var(--panel3);display:grid;place-items:center;font-size:21px">${p.icon}</div>
-      <div class="grow"><div style="font-weight:800;font-size:17px">${esc(p.name)}</div><div class="tiny muted">${esc(p.blurb || '')}</div></div></div>
+  <div class="card" style="border-color:${accent}33">
+    <div class="row">
+      <div class="place-badge" style="border-color:${accent};width:52px;height:52px;font-size:24px">${p.icon}</div>
+      <div class="grow"><div style="font-weight:800;font-size:19px">${esc(p.name)}</div>
+        <div class="tiny muted">${esc(p.blurb || '')}</div></div>
+      ${iAmHere ? `<span class="pill t-ok">انت هنا</span>` : ''}
+    </div>
+    ${!p.live ? `<div class="divider"></div><div class="between"><span class="small">المكان ده لسه مش شغال</span><span class="pill">قريبًا</span></div>` : ''}
   </div>
-  ${!p.live ? `<div class="card" style="margin-top:12px"><div class="between"><span>المكان ده لسه مش شغال</span><span class="pill">قريبًا</span></div><p class="tiny muted" style="margin:8px 0 0">هيتفتح في نسخة بعد كده. دلوقتي الأماكن الشغالة: بيتك، السوق، البنك، والقهوة.</p></div>` : ''}
-  <div class="sec-title"><h2>الناس هنا</h2></div>
+
+  <div class="sec-title"><h2>الناس هنا</h2><span class="more">${here.length ? here.length + ' واحد' : ''}</span></div>
   <div class="list">
-    ${here.length ? here.map((x) => `<div class="item"><div class="av">${esc((x.name || '?').slice(0, 1))}</div>
-      <div class="grow"><div class="t">${esc(x.name)} ${pin(x.tier)}</div><div class="s">${esc(x.job || '')}</div></div></div>`).join('') : `<div class="empty">مفيش حد هنا دلوقتي</div>`}
+    ${here.length ? here.map((x) => `<div class="item" data-player="${x.id}">
+      <div class="av" style="width:38px;height:38px;border-radius:50%;overflow:hidden;background:none">${avatarSVG(x.id, 38, x.id === me.id ? '#e6b95f' : '')}</div>
+      <div class="grow"><div class="t">${esc(x.name)} ${pin(x.tier)}</div><div class="s">${esc(x.job || '')}</div></div>
+      <div class="end muted">›</div></div>`).join('') : `<div class="empty"><span class="em">🫥</span>مفيش حد هنا دلوقتي</div>`}
+  </div>
+
+  <div class="sec-title"><h2>روح فين؟</h2><span class="more">امشي ببلاش أو اطلب عربية</span></div>
+  <div class="list">
+    ${travel.map(({ x, walkS, fare }) => `<button class="item" data-act="place-sheet" data-place="${esc(x.key)}">
+      <div class="av">${x.icon}</div>
+      <div class="grow"><div class="t">${esc(x.name)}</div><div class="s">🚶 ${walkS} ثانية · 🚕 ${money(fare)}</div></div>
+      <div class="end muted">›</div></button>`).join('')}
   </div>
   ${nav()}`;
 }
@@ -769,7 +794,9 @@ function sheetBuy(id) {
 async function act(name, el) {
   const id = el.dataset.id, place = el.dataset.place, mode = el.dataset.mode, player = el.dataset.player;
   try {
-    if (name === 'travel') {
+    if (name === 'place-sheet') {
+      sheetPlace(place);
+    } else if (name === 'travel') {
       closeSheet();
       const r = await authed('al_move', { p_place: place, p_mode: mode });
       S.me = r.me;
