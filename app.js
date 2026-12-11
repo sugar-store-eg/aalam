@@ -151,27 +151,127 @@ function nav() {
 }
 
 /* ---------------- map art ---------------- */
-const ROADS = `
-  <g stroke="#141d27" stroke-width="3.4" stroke-linecap="round">
-    <path d="M-4 34H104"/><path d="M-4 72H104"/><path d="M-4 104H104"/><path d="M-4 136H104"/>
-    <path d="M14 -4V154"/><path d="M46 -4V154"/><path d="M74 -4V154"/><path d="M96 -4V154"/>
-  </g>
-  <g stroke="#1a2531" stroke-width=".8" stroke-dasharray="2 3">
-    <path d="M-4 34H104"/><path d="M-4 72H104"/><path d="M-4 104H104"/><path d="M46 -4V154"/>
+/* ---------- مدينة ---------- */
+const PLACE_ACCENT = {
+  home: '#e6b95f', market: '#6fd3a3', bank: '#7fb2ea', cafe: '#d9a06a',
+  gym: '#a98ce0', hospital: '#ef8484', police: '#6fa8dc', airport: '#8fb6c9', bar: '#d38fc9',
+};
+const BUILD_COLORS = ['#111b25', '#131e29', '#0f1822', '#15212c'];
+
+function rnd(seed) { const x = Math.sin(seed * 12.9898) * 43758.5453; return x - Math.floor(x); }
+
+/* مبنى صغير */
+function building(x, y, w, h, seed) {
+  const c = BUILD_COLORS[Math.floor(rnd(seed) * BUILD_COLORS.length)];
+  const lit = rnd(seed + 7) > 0.72;
+  return `<rect x="${x.toFixed(1)}" y="${y.toFixed(1)}" width="${w.toFixed(1)}" height="${h.toFixed(1)}" rx="0.9" fill="${c}" stroke="#1b2833" stroke-width="0.35"/>`
+    + (lit ? `<rect x="${(x + w * 0.2).toFixed(1)}" y="${(y + h * 0.3).toFixed(1)}" width="${(w * 0.25).toFixed(1)}" height="${(h * 0.2).toFixed(1)}" fill="#2b3b48" opacity=".8"/>` : '');
+}
+
+/* بلوكات المدينة بمبانيها */
+function cityBlocks() {
+  const blocks = [
+    [3, 3, 44, 25], [50, 3, 47, 25],
+    [3, 32, 29, 23], [36, 32, 61, 23],
+    [3, 59, 92, 11],
+    [3, 85, 39, 16], [47, 85, 50, 16],
+    [3, 107, 94, 16], [3, 129, 94, 13],
+  ];
+  let out = '', seed = 1;
+  for (const [bx, by, bw, bh] of blocks) {
+    const cols = Math.max(1, Math.round(bw / 8.4));
+    const rows = Math.max(1, Math.round(bh / 8));
+    const cw = bw / cols, ch = bh / rows;
+    for (let i = 0; i < cols; i++) {
+      for (let j = 0; j < rows; j++) {
+        seed++;
+        if (rnd(seed) < 0.16) continue;
+        const pad = 0.9;
+        const w = cw - pad * 2 - rnd(seed + 3) * 1.6;
+        const h = ch - pad * 2 - rnd(seed + 5) * 1.4;
+        out += building(bx + i * cw + pad, by + j * ch + pad, Math.max(2, w), Math.max(2, h), seed);
+      }
+    }
+  }
+  return out;
+}
+
+function trees() {
+  let out = '';
+  const spots = [[57, 92], [60, 96], [64, 91], [68, 95], [72, 92], [59, 99], [66, 99], [70, 88]];
+  for (const [x, y] of spots) {
+    out += `<circle cx="${x}" cy="${y}" r="2.1" fill="#0f2019" stroke="#1c3527" stroke-width=".3"/>
+            <circle cx="${x - 0.6}" cy="${y - 0.7}" r="1.3" fill="#15291f"/>`;
+  }
+  return out;
+}
+
+/* الشارع: كاسية + خط منقط */
+function roads() {
+  const H = [3, 30, 57, 100, 126, 143];
+  const V = [1.5, 33.5, 50, 98.5];
+  let out = '<g stroke="#1a2531" stroke-width="4.4" stroke-linecap="round">';
+  for (const y of H) out += `<path d="M-2 ${y}H102"/>`;
+  for (const x of V) out += `<path d="M${x} -2V152"/>`;
+  out += '</g><g stroke="#2c3d4d" stroke-width=".45" stroke-dasharray="2.2 2.6" opacity=".85">';
+  for (const y of H) out += `<path d="M-2 ${y}H102"/>`;
+  for (const x of V) out += `<path d="M${x} -2V152"/>`;
+  out += '</g>';
+  return out;
+}
+
+/* النهر والكوبري */
+function river() {
+  return `<path d="M-2 74 C 18 70, 34 79, 52 76 S 82 69, 102 73 L 102 82 C 82 78, 66 87, 48 84 S 18 79, -2 83 Z"
+      fill="#0a1f2c" stroke="#123445" stroke-width=".5"/>
+    <path d="M-2 77.2 C 18 73.4, 34 81.6, 52 78.6 S 82 71.8, 102 75.6" fill="none" stroke="#15435a" stroke-width=".35" opacity=".9"/>
+    <rect x="45" y="71" width="11" height="14" rx="1" fill="#1b2733" stroke="#2b3b4a" stroke-width=".4"/>
+    <g stroke="#33465a" stroke-width=".35"><path d="M45 73.4h11M45 82.6h11"/></g>`;
+}
+
+/* مبنى المكان */
+function placeArt(p) {
+  const acc = PLACE_ACCENT[p.key] || '#8fa0b3';
+  const x = Number(p.x), y = Number(p.y);
+  const dim = p.live ? 1 : 0.55;
+  return `<g class="marker" data-place="${esc(p.key)}" opacity="${dim}">
+    <circle class="hit" cx="${x}" cy="${y}" r="10"/>
+    <rect x="${x - 5.6}" y="${y - 5}" width="11.2" height="9.6" rx="2" fill="#0d151d" stroke="${acc}" stroke-width=".6" opacity=".95"/>
+    <path d="M${x - 6.2} ${y - 5} L${x} ${y - 8.2} L${x + 6.2} ${y - 5} Z" fill="${acc}" opacity=".28" stroke="${acc}" stroke-width=".4"/>
+    <text x="${x}" y="${y + 1.6}" text-anchor="middle" font-size="5.2">${p.icon}</text>
+    <rect x="${x - 9.2}" y="${y + 5.6}" width="18.4" height="4.6" rx="2.3" fill="#0b1219" stroke="#233240" stroke-width=".35" opacity=".92"/>
+    <text x="${x}" y="${y + 8.9}" text-anchor="middle" font-size="2.9" fill="#c6d5e4" font-weight="600" font-family="inherit">${esc(p.name)}</text>
+    ${p.count ? `<g><circle cx="${x + 7.4}" cy="${y - 6.6}" r="2.6" fill="${acc}"/><text x="${x + 7.4}" y="${y - 5.6}" text-anchor="middle" font-size="2.7" font-weight="700" fill="#0b1219" font-family="inherit">${p.count}</text></g>` : ''}
   </g>`;
-const BLOCKS = `
-  <g fill="#0d141c" stroke="#151f29" stroke-width=".6">
-    <rect x="17" y="37" width="26" height="32" rx="3"/>
-    <rect x="49" y="37" width="22" height="32" rx="3"/>
-    <rect x="77" y="37" width="17" height="32" rx="3"/>
-    <rect x="17" y="75" width="26" height="26" rx="3"/>
-    <rect x="49" y="75" width="22" height="26" rx="3"/>
-    <rect x="77" y="75" width="17" height="26" rx="3"/>
-    <rect x="17" y="107" width="26" height="26" rx="3"/>
-    <rect x="49" y="107" width="45" height="26" rx="3"/>
-  </g>
-  <circle cx="60" cy="90" r="7" fill="#0e1c17" stroke="#16291f" stroke-width=".6"/>
-  <path d="M-4 60C18 56 26 66 40 62s22-14 38-8 18 16 30 12" fill="none" stroke="#0b2230" stroke-width="7" opacity=".9"/>`;
+}
+
+/* أفاتار اللاعب */
+function avatarSVG(id, px, ring) {
+  const hue = (Number(id || 1) * 53) % 360;
+  const gid = 'av' + id + '_' + px;
+  return `<svg width="${px}" height="${px}" viewBox="0 0 40 40" aria-hidden="true" style="display:block">
+    <defs><linearGradient id="${gid}" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="hsl(${hue} 42% 34%)"/><stop offset="1" stop-color="hsl(${hue} 48% 20%)"/>
+    </linearGradient></defs>
+    <circle cx="20" cy="20" r="19" fill="url(#${gid})" ${ring ? `stroke="${ring}" stroke-width="2"` : ''}/>
+    <circle cx="20" cy="14.6" r="6.1" fill="hsl(${hue} 55% 76%)"/>
+    <path d="M7.6 34.4c1.7-6.6 6.6-9.9 12.4-9.9s10.7 3.3 12.4 9.9" fill="hsl(${hue} 55% 76%)"/>
+  </svg>`;
+}
+
+function avatarGroup(id, x, y, size, ring) {
+  const hue = (Number(id || 1) * 53) % 360;
+  const gid = 'avg' + id;
+  const k = size / 40;
+  return `<g transform="translate(${(x - size / 2).toFixed(2)} ${(y - size / 2).toFixed(2)}) scale(${k.toFixed(4)})">
+    <defs><linearGradient id="${gid}" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="hsl(${hue} 42% 34%)"/><stop offset="1" stop-color="hsl(${hue} 48% 20%)"/>
+    </linearGradient></defs>
+    <circle cx="20" cy="20" r="19" fill="url(#${gid})" ${ring ? `stroke="${ring}" stroke-width="2.6"` : ''}/>
+    <circle cx="20" cy="14.6" r="6.1" fill="hsl(${hue} 55% 76%)"/>
+    <path d="M7.6 34.4c1.7-6.6 6.6-9.9 12.4-9.9s10.7 3.3 12.4 9.9" fill="hsl(${hue} 55% 76%)"/>
+  </g>`;
+}
 
 function placePos(key) {
   const p = S.places.find((x) => x.key === key);
@@ -186,52 +286,61 @@ function playerXY(pl) {
       const t0 = pl.move_started ? new Date(pl.move_started).getTime() : new Date(pl.arrives_at).getTime() - 20000;
       const t1 = new Date(pl.arrives_at).getTime();
       const k = Math.min(1, Math.max(0, (now - t0) / Math.max(1, t1 - t0)));
-      return { x: a.x + (b.x - a.x) * k, y: a.y + (b.y - a.y) * k, moving: true };
+      const curve = Math.sin(k * Math.PI) * 4;
+      return { x: a.x + (b.x - a.x) * k + curve * 0.4, y: a.y + (b.y - a.y) * k - curve, moving: true, a, b, k };
     }
   }
   const a = placePos(pl.place);
   if (!a) return { x: 50, y: 120 };
   const ang = (Number(pl.id) * 137.5) * Math.PI / 180;
-  const r = (S.me && pl.id === S.me.id) ? 9.4 : 6.4;
+  const r = (S.me && pl.id === S.me.id) ? 9.8 : 8.2;
   return { x: a.x + Math.cos(ang) * r, y: a.y + Math.sin(ang) * r };
 }
 
 function mapSVG() {
   const me = S.me;
   const mePos = me ? playerXY(me) : null;
-  const places = S.places.map((p) => {
-    const live = p.live;
-    return `<g class="marker" data-place="${esc(p.key)}">
-      <circle class="hit" cx="${p.x}" cy="${p.y}" r="9"/>
-      <circle class="pin" cx="${p.x}" cy="${p.y}" r="6" opacity="${live ? 1 : .62}"/>
-      <text x="${p.x}" y="${p.y + 1.7}" text-anchor="middle" font-size="5" opacity="${live ? 1 : .55}">${p.icon}</text>
-      ${p.count ? `<g><circle class="cntbg" cx="${p.x + 5.6}" cy="${p.y - 5.2}" r="2.6"/><text class="cnt" x="${p.x + 5.6}" y="${p.y - 4.3}">${p.count}</text></g>` : ''}
-      <text class="lbl" x="${p.x}" y="${p.y + 11}">${esc(p.name)}</text>
-    </g>`;
-  }).join('');
+  const places = S.places.map(placeArt).join('');
 
   const others = S.players.map((pl) => {
     const xy = playerXY(pl);
-    const cls = xy.moving ? 'pl moving' : 'pl';
-    return `<g class="${cls}" data-player="${pl.id}" style="cursor:pointer">
-      <circle cx="${xy.x}" cy="${xy.y}" r="3.3" fill="#26384b" stroke="#5b7f9f" stroke-width=".7"/>
-      <text x="${xy.x}" y="${xy.y + 1.15}" text-anchor="middle" font-size="2.8" fill="#e8f1f9" font-family="inherit">${esc((pl.name || '?').slice(0, 1))}</text>
-      ${xy.moving ? `<text x="${xy.x}" y="${xy.y - 4.4}" text-anchor="middle" font-size="2.4" fill="#8698ab" font-family="inherit">${pl.move_mode === 'taxi' ? '🚕' : '🚶'}</text>` : ''}
+    const nm = esc(pl.name || '');
+    const path = xy.moving ? `<path d="M${xy.a.x} ${xy.a.y} Q ${(xy.a.x + xy.b.x) / 2 + 1.6} ${(xy.a.y + xy.b.y) / 2 - 4} ${xy.b.x} ${xy.b.y}"
+        fill="none" stroke="#2f4356" stroke-width=".45" stroke-dasharray="1.4 1.8" opacity=".8"/>` : '';
+    return `${path}<g class="pl" data-player="${pl.id}" style="cursor:pointer">
+      ${avatarGroup(pl.id, xy.x, xy.y, 7, null)}
+      <text x="${xy.x}" y="${xy.y + 7.4}" text-anchor="middle" font-size="2.7" fill="#b9c8d7" font-weight="600"
+        stroke="#080b10" stroke-width="1" paint-order="stroke" font-family="inherit">${nm}</text>
+      ${xy.moving ? `<text x="${xy.x}" y="${xy.y - 5.4}" text-anchor="middle" font-size="3.4" font-family="inherit">${pl.move_mode === 'taxi' ? '🚕' : '🚶'}</text>` : ''}
     </g>`;
   }).join('');
 
-  return `<svg viewBox="0 0 100 144" role="img" aria-label="خريطة عالم">
+  return `<svg viewBox="0 0 100 148" role="img" aria-label="خريطة عالم">
     <defs>
-      <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
-        <stop offset="0" stop-color="#0a0f15"/><stop offset="1" stop-color="#070a0e"/>
+      <linearGradient id="ground" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0" stop-color="#0a1017"/><stop offset="1" stop-color="#070b10"/>
       </linearGradient>
+      <radialGradient id="glow" cx="50%" cy="35%" r="70%">
+        <stop offset="0" stop-color="#132030" stop-opacity=".75"/><stop offset="1" stop-color="#080b10" stop-opacity="0"/>
+      </radialGradient>
     </defs>
-    <rect width="100" height="150" fill="url(#sky)"/>
-    ${BLOCKS}
-    ${ROADS}
+    <rect width="100" height="148" fill="url(#ground)"/>
+    <rect width="100" height="148" fill="url(#glow)"/>
+    ${cityBlocks()}
+    ${trees()}
+    ${river()}
+    ${roads()}
     ${places}
     ${others}
-    ${mePos ? `<g class="pme"><circle class="ring" cx="${mePos.x}" cy="${mePos.y}" r="3.4"/><circle cx="${mePos.x}" cy="${mePos.y}" r="3.4" stroke="#7a5c1f" stroke-width=".5"/>${mePos.moving ? `<text x="${mePos.x}" y="${mePos.y - 4.6}" text-anchor="middle" font-size="2.4" fill="#e6b95f" font-family="inherit">${S.me.move_mode === 'taxi' ? '🚕' : '🚶'}</text>` : ''}</g>` : ''}
+    ${mePos ? `<g class="pme">
+      <circle class="ring" cx="${mePos.x}" cy="${mePos.y}" r="4.6"/>
+      ${mePos.moving ? `<path d="M${mePos.a.x} ${mePos.a.y} Q ${(mePos.a.x + mePos.b.x) / 2 + 1.6} ${(mePos.a.y + mePos.b.y) / 2 - 4} ${mePos.b.x} ${mePos.b.y}"
+        fill="none" stroke="#e6b95f" stroke-width=".5" stroke-dasharray="1.4 1.6" opacity=".55"/>` : ''}
+      ${avatarGroup(me.id, mePos.x, mePos.y, 8.4, '#e6b95f')}
+      <text x="${mePos.x}" y="${mePos.y + 8}" text-anchor="middle" font-size="2.9" fill="#f0c469" font-weight="700"
+        stroke="#080b10" stroke-width="1" paint-order="stroke" font-family="inherit">أنت</text>
+      ${mePos.moving ? `<text x="${mePos.x}" y="${mePos.y - 6.2}" text-anchor="middle" font-size="3.6" font-family="inherit">${me.move_mode === 'taxi' ? '🚕' : '🚶'}</text>` : ''}
+    </g>` : ''}
   </svg>`;
 }
 
@@ -321,7 +430,7 @@ function peopleHTML() {
       ? `في الطريق لـ ${(S.places.find((x) => x.key === p.moving_to) || {}).name || ''}`
       : ((S.places.find((x) => x.key === p.place) || {}).name || '');
     return `<button class="item" data-player="${p.id}">
-      <div class="av">${esc((p.name || '?').slice(0, 1))}</div>
+      <div class="av">${avatarSVG(p.id, 38)}</div>
       <div class="grow"><div class="t">${esc(p.name)} ${pin(p.tier)}</div><div class="s">${esc(p.job || '')} · ${esc(ph)}</div></div>
       <div class="end tiny ${p.online ? 'green' : 'muted'}">${p.online ? 'موجود' : 'غايب'}</div>
     </button>`;
@@ -349,7 +458,7 @@ function viewMarket() {
   <div class="list" style="margin-top:12px">
     ${(S.listings || []).length ? S.listings.map((l) => `
       <div class="item">
-        <div class="av">🏷️</div>
+        <div class="av">${avatarSVG(l.seller_id, 38)}</div>
         <div class="grow">
           <div class="t">${esc(l.title)}</div>
           <div class="s">${esc(l.seller_name)} ${pin(l.seller_tier)} · ${esc(l.seller_job || '')}</div>
@@ -447,7 +556,7 @@ function viewMe() {
   return `${header()}
   <div class="card">
     <div class="row">
-      <div class="av" style="width:52px;height:52px;border-radius:16px;background:var(--panel3);display:grid;place-items:center;font-size:22px">${esc(me.name.slice(0, 1))}</div>
+      <div class="av" style="width:54px;height:54px;border-radius:50%;overflow:hidden;background:none">${avatarSVG(me.id, 54, '#e6b95f')}</div>
       <div class="grow"><div style="font-weight:800;font-size:17px">${esc(me.name)}</div>
         <div class="tiny muted">${esc(me.job_title || '')} · ${esc(me.phone)}</div></div>
       ${pin(me.tier)}
@@ -532,6 +641,7 @@ function sheetPlace(key) {
   if (!p) return;
   const me = S.me;
   const here = me.place === key && !me.moving_to;
+  const who = S.players.filter((x) => x.place === key && !x.moving_to);
   const a = placePos(me.place), b = placePos(key);
   const dist = a && b ? Math.hypot(a.x - b.x, a.y - b.y) : 40;
   const walkS = Math.max(6, Math.round(6 + dist * 0.35));
@@ -539,8 +649,10 @@ function sheetPlace(key) {
   const fare = Math.max(10, Math.round(8 + dist * 0.6));
   openSheet(`
     <div class="row" style="margin-bottom:10px">
-      <div class="av" style="width:44px;height:44px;border-radius:14px;background:var(--panel3);display:grid;place-items:center;font-size:20px">${p.icon}</div>
-      <div class="grow"><h3>${esc(p.name)}</h3><div class="tiny muted">${esc(p.blurb || '')}</div></div>
+      <div class="place-badge" style="border-color:${PLACE_ACCENT[key] || '#2a3a4b'}">${p.icon}</div>
+      <div class="grow"><h3>${esc(p.name)}</h3><div class="tiny muted">${esc(p.blurb || '')}</div>
+        ${who.length ? `<div class="row" style="margin-top:8px">${who.slice(0, 6).map((w) => `<div class="mini-av">${avatarSVG(w.id, 26)}</div>`).join('')}
+          <span class="tiny muted" style="margin-inline-start:6px">${who.length} هنا</span></div>` : `<div class="tiny muted" style="margin-top:6px">مفيش حد هنا دلوقتي</div>`}</div>
     </div>
     ${here ? `<div class="acts">
         ${p.live ? `<button class="btn primary" data-act="enter" data-place="${esc(key)}">ادخل ${esc(p.name)}</button>` : `<button class="btn ghost" disabled>لسه مش شغال — قريبًا</button>`}
@@ -560,7 +672,7 @@ function sheetPlayer(id) {
   const live = S.places.filter((x) => x.live);
   openSheet(`
     <div class="row" style="margin-bottom:10px">
-      <div class="av" style="width:44px;height:44px;border-radius:14px;background:var(--panel3);display:grid;place-items:center;font-size:20px">${esc(p.name.slice(0, 1))}</div>
+      <div class="av" style="width:46px;height:46px;border-radius:50%;overflow:hidden;background:none">${avatarSVG(p.id, 46)}</div>
       <div class="grow"><h3>${esc(p.name)}</h3><div class="tiny muted">${esc(p.job || '')} · ${esc(place || '')}</div></div>
       ${pin(p.tier)}
     </div>
