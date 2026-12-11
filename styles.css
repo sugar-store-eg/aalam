@@ -374,3 +374,17 @@ button.item:active{transform:scale(.995)}
 .techcard{border-color:rgba(90,160,220,.35);background:linear-gradient(180deg,rgba(90,160,220,.10),rgba(90,160,220,.02));margin:0 0 14px;cursor:pointer}
 #f-proj input{width:100%;font-family:inherit;font-size:13px;padding:10px 12px;border-radius:12px;border:1px solid rgba(255,255,255,.10);background:rgba(255,255,255,.04);color:inherit;margin-top:8px}
 #f-proj .row input{flex:1}
+
+
+/* ---- story card ---- */
+.story{margin:0 0 14px;padding:14px;border-radius:16px;border:1px solid rgba(255,255,255,.08);background:var(--panel)}
+.story.drama{border-color:rgba(220,160,90,.35)}
+.story.horror{border-color:rgba(150,120,220,.35)}
+.story.mafia{border-color:rgba(220,90,90,.35)}
+.story.tragedy{border-color:rgba(120,150,220,.35)}
+.story.action{border-color:rgba(90,190,150,.35)}
+.storytitle{font-weight:800;font-size:15.5px;margin-top:10px}
+.storybody{font-size:13px;line-height:1.75;color:#c8cdd6;margin-top:6px}
+.storyout{margin-top:12px;padding:10px 12px;border-radius:12px;background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.06)}
+.pill.t-soft{background:rgba(255,255,255,.06);color:#c8cdd6}
+.pill.t-bad{background:rgba(220,90,90,.14);color:#f0a3a3}

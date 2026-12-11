@@ -29,6 +29,7 @@ const S = {
   bl: null,
   event: null,
   eventRows: [],
+  story: null,
   missions: [],
   mclaim: 0,
   streak: 0,
@@ -499,6 +500,7 @@ function viewMap() {
   <div class="nowbar" id="nowbar"></div>
   <div class="ambrow"><button class="ambbtn${AMB.on ? ' on' : ''}" data-act="amb-toggle">${AMB.on ? '🔊 الصوت المحيط شغال' : '🔈 شغّل صوت المكان'}</button></div>
   ${eventCard()}
+  ${viewStoryCard()}
   ${me.place === 'tech' ? `<div class="card barentry techcard" data-act="tech-open">
     <div class="between"><div><div style="font-weight:800">مركز التكنولوجيا</div>
       <div class="tiny muted" style="margin-top:3px">وظايف تك · مشاريع بين اللاعبين</div></div>
@@ -1000,6 +1002,12 @@ async function act(name, el) {
       toast('دخلت ' + r.title + ' — نتيجتك ' + Math.round(r.score));
       await loadEvent();
       app().innerHTML = viewEvent(); bind();
+    } else if (name === 'story-choose') {
+      const r = await authed('al_story_choose', { p_choice: Number(el.dataset.idx) });
+      S.me = r.me;
+      toast(r.note || 'اخترت');
+      await loadStory();
+      app().innerHTML = viewMap(); bind(); paintMap();
     } else if (name === 'tech-join') {
       const r = await authed('al_job_change', { p_job: el.dataset.key });
       S.me = r.me;
@@ -1449,6 +1457,43 @@ function viewTech() {
   ${nav()}`;
 }
 
+
+/* ---------------- حكاية النهاردة ---------------- */
+async function loadStory() {
+  const r = await authed('al_story_state', {});
+  S.me = r.me;
+  S.story = r;
+}
+
+function viewStoryCard() {
+  const d = S.story;
+  if (!d || !d.card) return '';
+  const c = d.card;
+  const picked = d.picked !== null && d.picked !== undefined;
+  const out = d.outcome || {};
+  const tags = { drama: 'دراما', tragedy: 'مأساة', horror: 'رعب', action: 'أكشن', mafia: 'مافيا' };
+  const delta = (v, label) => (v ? `<span class="pill ${v > 0 ? 't-ok' : 't-bad'}">${v > 0 ? '+' : ''}${v} ${label}</span>` : '');
+  return `<div class="card story ${esc(c.kind)}">
+    <div class="between"><span class="pill t-soft">${tags[c.kind] || 'حكاية'} · ${esc(c.arc)} ${c.chapter}</span>
+      <span class="tiny muted">حكاية النهاردة</span></div>
+    <div class="storytitle">${esc(c.title)}</div>
+    <div class="storybody">${esc(c.body)}</div>
+    ${picked
+      ? `<div class="storyout">
+           <div class="tiny muted">اللي حصل</div>
+           <div style="margin-top:4px">${esc(out.note || '')}</div>
+           <div class="row" style="gap:6px;margin-top:8px;flex-wrap:wrap">
+             ${delta(Number(out.money || 0), 'ج.م')}${delta(Number(out.health || 0), 'صحة')}
+             ${delta(Number(out.rep || 0), 'سمعة')}${delta(Number(out.heat || 0), 'حرارة')}
+           </div>
+         </div>`
+      : `<div class="acts" style="margin-top:12px;display:flex;flex-direction:column;gap:8px">
+           ${(c.options || []).map((o, i) => `<button class="btn ghost" data-act="story-choose" data-idx="${i}">${esc(o)}</button>`).join('')}
+         </div>
+         <div class="tiny muted" style="margin-top:8px">كل اختيار ليه تمن — فلوس، صحة، سمعة، أو حرارة.</div>`}
+  </div>`;
+}
+
 function viewEvent() {
   const e = S.event;
   if (!e) return `${header()}<div class="empty">مفيش حدث</div>${nav()}`;
@@ -1665,6 +1710,7 @@ async function render() {
       await refreshMap();
       try { await loadEvent(); } catch (e) { }
       try { await loadMissions(); } catch (e) { }
+      try { await loadStory(); } catch (e) { }
       if (!S.me) { app().innerHTML = viewWelcome(); bind(); return; }
       app().innerHTML = viewMap(); bind();
       paintMap();
