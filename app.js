@@ -192,7 +192,7 @@ function playerXY(pl) {
   const a = placePos(pl.place);
   if (!a) return { x: 50, y: 120 };
   const ang = (Number(pl.id) * 137.5) * Math.PI / 180;
-  const r = (S.me && pl.id === S.me.id) ? 7.6 : 6.2;
+  const r = (S.me && pl.id === S.me.id) ? 9.4 : 6.4;
   return { x: a.x + Math.cos(ang) * r, y: a.y + Math.sin(ang) * r };
 }
 
