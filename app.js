@@ -152,6 +152,10 @@ function nav() {
 
 /* ---------------- map art ---------------- */
 /* ---------- مدينة ---------- */
+const PLACE_SHORT = {
+  home: 'البيت', market: 'السوق', bank: 'البنك', cafe: 'القهوة', gym: 'الجيم',
+  hospital: 'المستشفى', police: 'قسم الشرطة', airport: 'المطار', bar: 'البار',
+};
 const PLACE_ACCENT = {
   home: '#e6b95f', market: '#6fd3a3', bank: '#7fb2ea', cafe: '#d9a06a',
   gym: '#a98ce0', hospital: '#ef8484', police: '#6fa8dc', airport: '#8fb6c9', bar: '#d38fc9',
@@ -751,7 +755,7 @@ function sheetPlayer(id) {
     </div>
     <div class="small muted">تحب تعزمه تقابلك فين؟</div>
     <div class="acts">
-      ${live.map((x) => `<button class="btn ghost" data-act="invite" data-player="${p.id}" data-place="${esc(x.key)}">${x.icon} قابلني في ${esc(x.name)}</button>`).join('')}
+      ${live.map((x) => `<button class="btn ghost" data-act="invite" data-player="${p.id}" data-place="${esc(x.key)}">${x.icon} قابلني في ${esc(PLACE_SHORT[x.key] || x.name)}</button>`).join('')}
       <button class="btn" data-close="1">إلغاء</button>
     </div>`);
 }
