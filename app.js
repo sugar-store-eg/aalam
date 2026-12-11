@@ -632,7 +632,16 @@ function viewMe() {
     </div>
     <div class="divider"></div>
     <div class="between"><span class="muted small">رصيدك</span><b class="gold">${money(me.balance)}</b></div>
-    <div class="between" style="margin-top:6px"><span class="muted small">مستواك</span><b>${esc(me.tier)}</b></div>
+    <div class="between" style="margin-top:6px"><span class="muted small">حالتك</span><b>${esc(me.tier)}</b></div>
+    ${(() => {
+      const lv = me.level || { level: 1, title: 'لسه بيبدأ', xp: 0, next_xp: 60, next_title: '', progress: 0, certs: [] };
+      const certs = (lv.certs || []);
+      return `<div class="divider"></div>
+      <div class="between"><span class="muted small">المستوى</span><b class="gold">${lv.level} · ${esc(lv.title)}</b></div>
+      <div class="lvlbar"><i style="width:${Math.max(2, lv.progress)}%"></i></div>
+      <div class="tiny muted" style="margin-top:6px">${fmt(lv.xp)} نقطة خبرة${lv.next_xp > lv.xp ? ' · باقي ' + fmt(lv.next_xp - lv.xp) + ' على «' + esc(lv.next_title) + '»' : ' · وصلت الآخر'}</div>
+      ${certs.length ? `<div class="certs">${certs.map((c) => `<span class="cert">🏅 ${esc(c.cert)}</span>`).join('')}</div>` : ''}`;
+    })()}
   </div>
 
   <div class="sec-title"><h2>الشغل</h2><span class="more">شغلك من ${hourLabel(me.shift_start)} لـ ${hourLabel(me.shift_end)}</span></div>
