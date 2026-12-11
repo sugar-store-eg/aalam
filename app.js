@@ -1016,6 +1016,16 @@ async function act(name, el) {
       if (el.dataset.code) S.voiceCode = el.dataset.code;
       await voiceJoin(Number(id), el.dataset.name);
       app().innerHTML = viewVoice(); bind();
+    } else if (name === 'voice-retry') {
+      sheetVoiceConsent(Number(id), el.dataset.name, S.voiceCode || '');
+    } else if (name === 'voice-close-room') {
+      await authed('al_voice_leave', { p_room: Number(id) });
+      voiceHardStop();
+      S.voiceCode = '';
+      const lst = await authed('al_voice_list', {});
+      S.voiceList = lst; S.me = lst.me;
+      toast('الغرفة اتقفلت');
+      app().innerHTML = viewVoice(); bind();
     } else if (name === 'voice-copy') {
       const code = S.voiceCode || ((S.voiceList && (S.voiceList.rooms || []).find((r) => r.is_host) || {}).code) || '';
       const link = location.origin + location.pathname + '?v=' + code + '#/voice';
@@ -1700,8 +1710,10 @@ async function voiceJoin(roomId, roomName) {
     await voicePollOnce();
   } catch (e) {
     VOICE.status = 'error';
-    VOICE.err = (e && e.name === 'NotAllowedError')
-      ? 'المتصفح رفض المايك — لازم تسمح بالمايك الأول'
+    const n = (e && e.name) || '';
+    VOICE.err = n === 'NotAllowedError' ? 'المتصفح رفض المايك — لازم تسمح بالمايك من إعدادات المتصفح'
+      : n === 'NotFoundError' || n === 'DevicesNotFoundError' ? 'مفيش مايك على الجهاز ده'
+      : n === 'NotReadableError' ? 'المايك مشغول في برنامج تاني — اقفله وجرب'
       : (e && e.message) || 'مش عارف أفتح المايك';
     if (VOICE.room) { try { await authed('al_voice_leave', { p_room: VOICE.room }); } catch (x) { } VOICE.room = null; }
   }
@@ -1784,9 +1796,14 @@ function viewVoice() {
     <div class="between"><div><div style="font-weight:700">غرفتك مفتوحة</div>
       <div class="tiny muted" style="margin-top:3px">${esc(hostRoom.name)} · ${hostRoom.count}/4</div></div>
       <span class="pill t-ok">${esc(hostRoom.code || '')}</span></div>
+    ${VOICE.err ? `<div class="tiny red" style="margin-top:8px">${esc(VOICE.err)}</div>` : ''}
     <div class="tiny muted" style="margin-top:10px">ابعت اللينك ده للمجربين:</div>
     <div class="vlink">${esc(link)}</div>
-    <button class="btn ghost sm" data-act="voice-copy" style="margin-top:8px">انسخ اللينك</button>
+    <div class="acts" style="margin-top:8px">
+      <button class="btn ghost sm" data-act="voice-copy">انسخ اللينك</button>
+      <button class="btn ghost sm" data-act="voice-retry" data-id="${hostRoom.id}" data-name="${esc(hostRoom.name)}">جرب المايك تاني</button>
+      <button class="btn ghost sm" data-act="voice-close-room" data-id="${hostRoom.id}">اقفل الغرفة</button>
+    </div>
     <div class="tiny muted" style="margin-top:8px">أي حد عنده الكود يقدر يدخل (لحد ٤). اقفل الغرفة لما تخلص.</div>
   </div>` : `<div class="card" style="margin-top:12px">
     <div style="font-weight:700;font-size:14px">افتح غرفة للمجربين</div>
@@ -2173,6 +2190,8 @@ function bind() {
       const r = await authed('al_voice_create', { p_name: vf.name.value.trim() });
       S.voiceCode = r.code;
       await voiceJoin(r.id, vf.name.value.trim());
+      const lst = await authed('al_voice_list', {});
+      S.voiceList = lst; S.me = lst.me;
       app().innerHTML = viewVoice(); bind();
     } catch (err) { toast(err.message, true); b.disabled = false; }
   });
