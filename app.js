@@ -318,12 +318,14 @@ function mapSVG() {
     const shown = sorted.slice(0, 4);
     const extra = sorted.length - shown.length;
     const step = 6.6;
+    const below = p.y + 14.4;
+    const cy = (below > 70 && below < 88) ? p.y - 15 : below;
     return shown.map((pl, i) => {
       const x = p.x + (i - (shown.length - 1) / 2) * step;
-      const y = p.y + 14.2;
+      const y = cy;
       return `<g class="pl" data-player="${pl.isMe ? '' : pl.id}" style="cursor:pointer">
         ${avatarGroup(pl.id, x, y, pl.isMe ? 6.6 : 5.8, pl.isMe ? '#e8bd68' : null)}
-        <text x="${x}" y="${y + 5.2}" text-anchor="middle" font-size="2.4" fill="${pl.isMe ? '#f0c469' : '#a8bacb'}" font-weight="600"
+        <text x="${x}" y="${y + (cy < p.y ? -4.6 : 5.2)}" text-anchor="middle" font-size="2.4" fill="${pl.isMe ? '#f0c469' : '#a8bacb'}" font-weight="600"
           stroke="#080b10" stroke-width=".9" paint-order="stroke" font-family="inherit">${pl.isMe ? 'أنت' : esc(pl.name || '')}</text>
       </g>`;
     }).join('') + (extra > 0 ? `<text x="${p.x + 12}" y="${p.y + 16}" font-size="2.6" fill="#8296aa" font-family="inherit">+${extra}</text>` : '');
