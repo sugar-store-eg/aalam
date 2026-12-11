@@ -1089,19 +1089,20 @@ function missionsHTML() {
   return `<div class="card miss" id="missbox">
     <div class="between"><b style="font-size:15px">مهام النهاردة</b>
       <span class="tiny ${allDone ? 'gold' : 'muted'}">${S.mclaim}/3 ${allDone ? '· خلصتهم كلهم 🎯' : ''}</span></div>
-    ${ms.map((m) => `<div class="mrow">
-      <div class="grow">
+    ${ms.map((m) => {
+      const pct = Math.min(100, Math.round((m.progress / m.target) * 100));
+      return `<div class="mrow">
+      <div class="mtop">
         <div class="mtitle">${esc(m.title)}</div>
-        <div class="tiny muted">${esc(m.blurb)}</div>
-        <div class="mbar"><i style="width:${Math.min(100, Math.round((m.progress / m.target) * 100))}%"></i></div>
-      </div>
-      <div class="mend">
         ${m.claimed ? '<span class="pill t-ok">اتاخدت</span>'
-          : m.done ? `<button class="btn sm primary" data-act="mission-claim" data-kind="${esc(m.kind)}">خد ${fmt(m.reward)}</button>`
+          : m.done ? `<button class="btn sm primary" data-act="mission-claim" data-kind="${esc(m.kind)}">خد ${fmt(m.reward)} ج.م</button>`
           : `<span class="tiny muted">${m.progress}/${m.target}</span>`}
       </div>
-    </div>`).join('')}
-    <div class="tiny muted" style="margin-top:8px">كل مهمة بتاخد جزء من صحتك — واللي بيسيب مهامه بيرجع لورا في السمعة.</div>
+      <div class="tiny muted mblurb">${esc(m.blurb)}</div>
+      <div class="mbar"><i style="width:${m.claimed ? 100 : pct}%"></i></div>
+    </div>`;
+    }).join('')}
+    <div class="tiny muted" style="margin-top:10px">كل مهمة بتاخد جزء من صحتك — واللي بيسيب مهامه بيرجع لورا في السمعة.</div>
   </div>`;
 }
 

@@ -328,12 +328,13 @@ button.item:active{transform:scale(.995)}
 
 /* ---- daily missions ---- */
 .miss{margin:0 0 14px;padding:13px 14px;border-radius:16px;border:1px solid rgba(255,255,255,.07);background:var(--panel)}
-.mrow{display:flex;gap:10px;align-items:flex-start;padding:10px 0;border-top:1px solid rgba(255,255,255,.05)}
+.mrow{padding:11px 0;border-top:1px solid rgba(255,255,255,.06)}
 .mrow:first-of-type{border-top:none}
+.mtop{display:flex;align-items:center;justify-content:space-between;gap:8px}
 .mtitle{font-weight:700;font-size:13.5px}
-.mbar{height:5px;border-radius:4px;background:rgba(255,255,255,.08);margin-top:7px;overflow:hidden;width:100%;max-width:190px}
+.mblurb{margin-top:3px;line-height:1.45}
+.mbar{height:5px;border-radius:4px;background:rgba(255,255,255,.08);margin-top:8px;overflow:hidden}
 .mbar i{display:block;height:100%;background:linear-gradient(90deg,#e8bd68,#f0d79b);border-radius:4px;transition:width .4s}
-.mend{flex:none;display:flex;align-items:center;min-height:30px}
 
 /* ---- level + certs ---- */
 .lvlbar{height:7px;border-radius:4px;background:var(--panel3);margin-top:8px;overflow:hidden}
