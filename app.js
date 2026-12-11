@@ -412,7 +412,7 @@ function paintMap() {
       now.innerHTML = `<span>${me.move_mode === 'taxi' ? '🚕' : '🚶'}</span><div>في الطريق لـ <b>${esc(p ? p.p.name : '')}</b> · باقي ${secsLeft(me.arrives_at)} ثانية</div>`;
     } else {
       const p = placePos(me.place);
-      now.innerHTML = `<span>${p ? p.p.icon : '📍'}</span><div>انت في <b>${esc(p ? p.p.name : '')}</b></div>`;
+      now.innerHTML = `<span>${p ? placeIcon(p.p, 16) : ''}</span><div>انت في <b>${esc(p ? p.p.name : '')}</b></div>`;
     }
   }
   const chip = document.getElementById('mechip');
@@ -450,9 +450,9 @@ async function settleDeeds() {
 }
 
 const RELIGIOSITY = {
-  devout: { name: 'ملتزم', emoji: '🕯️', hint: 'بيحاول يداوم — ومكافأته أكبر' },
-  casual: { name: 'عادي', emoji: '🌤️', hint: 'بين بين — يعمل لما يقدر' },
-  far: { name: 'بعيد عن الحكاية', emoji: '🍃', hint: 'مش مهتم — ومحدش بيجبره' },
+  devout: { name: 'ملتزم', icon: 'candle', hint: 'بيحاول يداوم — ومكافأته أكبر' },
+  casual: { name: 'عادي', icon: 'spark', hint: 'بين بين — يعمل لما يقدر' },
+  far: { name: 'بعيد عن الحكاية', icon: 'compass', hint: 'مش مهتم — ومحدش بيجبره' },
 };
 
 function faithCardHTML() {
@@ -460,14 +460,14 @@ function faithCardHTML() {
   const f = w && w.faith;
   const rel = RELIGIOSITY[(w && w.religiosity) || 'casual'] || RELIGIOSITY.casual;
   return `<div class="card" style="margin-top:12px">
-    <div class="between"><div><div style="font-weight:800">${f ? f.emoji + ' ' + esc(f.name) : '🕯️ مسارك'}</div>
+    <div class="between"><div><div style="font-weight:800">${f ? faithIcon(f.key) + ' ' + esc(f.name) : ic('candle') + ' مسارك'}</div>
       <div class="tiny muted" style="margin-top:3px">${f ? esc(f.blurb) : 'اختار مسارك — كل مسار له مكانه وأوقاته وحكاياته'}</div></div>
       <button class="btn sm ghost" data-act="faith-sheet">${f ? 'تغيير' : 'اختار'}</button></div>
     <div class="divider"></div>
-    <div class="between"><span class="muted small">درجة الالتزام</span><b>${rel.emoji} ${esc(rel.name)}</b></div>
+    <div class="between"><span class="muted small">درجة الالتزام</span><b>${ic(rel.icon)} ${esc(rel.name)}</b></div>
     <div class="tiny muted" style="margin-top:4px">${esc(rel.hint)} — ومفيش عقاب لو مبصليتش.</div>
     <div class="acts" style="margin-top:10px">
-      ${Object.keys(RELIGIOSITY).map((k) => `<button class="btn sm ${((w && w.religiosity) || 'casual') === k ? 'primary' : 'ghost'}" data-act="set-rel" data-rel="${k}">${RELIGIOSITY[k].emoji} ${RELIGIOSITY[k].name}</button>`).join('')}
+      ${Object.keys(RELIGIOSITY).map((k) => `<button class="btn sm ${((w && w.religiosity) || 'casual') === k ? 'primary' : 'ghost'}" data-act="set-rel" data-rel="${k}">${ic(RELIGIOSITY[k].icon)} ${RELIGIOSITY[k].name}</button>`).join('')}
     </div>
     ${f && w.next ? `<div class="divider"></div><div class="between"><span class="muted small">الجاي</span><b>${esc(w.next.name)} · ${esc(w.next.at)}</b></div>` : ''}
     ${w && w.streak ? `<div class="between" style="margin-top:6px"><span class="muted small">مواظبة</span><b class="gold">${w.streak} يوم ورا يوم</b></div>` : ''}
@@ -480,7 +480,7 @@ function worshipStrip() {
   if (!w) return '';
   if (!w.faith) {
     return `<div class="card barentry" data-act="faith-sheet">
-      <div class="between"><div><div style="font-weight:800">🕯️ بند العبادات</div>
+      <div class="between"><div><div style="font-weight:800">${ic('candle')} بند العبادات</div>
         <div class="tiny muted" style="margin-top:3px">اختار مسارك: جامع، كنيسة، معبد، أو مسار لوحدك — مفيش إجبار</div></div>
         <span class="btn sm ghost">اختار</span></div></div>`;
   }
@@ -489,11 +489,11 @@ function worshipStrip() {
   const openNow = nx && nx.open;
   return `<div class="card worship${openNow ? ' open' : ''}">
     <div class="between">
-      <div><div style="font-weight:800">${w.faith.emoji} ${esc(w.faith.name)} · ${esc((RELIGIOSITY[w.religiosity] || RELIGIOSITY.casual).name)}</div>
+      <div><div style="font-weight:800">${faithIcon(w.faith.key)} ${esc(w.faith.name)} · ${esc((RELIGIOSITY[w.religiosity] || RELIGIOSITY.casual).name)}</div>
         <div class="tiny muted" style="margin-top:3px">${nx ? (openNow ? 'دلوقتي وقت ' + esc(nx.name) : 'الجاي ' + esc(nx.name) + ' · ' + esc(nx.at) + ' · باقي ' + fmt(nx.in_min) + ' دقيقة') : ''}</div></div>
       ${pl ? `<button class="btn sm ${openNow ? 'primary' : 'ghost'}" data-act="worship-go" data-place="${esc(pl.key)}">${esc(pl.name)} · ${pl.crowd}</button>` : ''}
     </div>
-    ${w.streak ? `<div class="tiny gold" style="margin-top:8px">🔥 مواظب ${w.streak} يوم ورا يوم</div>` : ''}
+    ${w.streak ? `<div class="tiny gold" style="margin-top:8px">${ic('flame')} مواظب ${w.streak} يوم ورا يوم</div>` : ''}
   </div>`;
 }
 
@@ -512,14 +512,90 @@ function ambientPeople(key) {
     <div class="tiny muted" style="margin-top:6px">ناس المدينة في المكان دلوقتي (${crowd})</div></div>`;
 }
 
+const ICO_PATHS = {
+  masjid: '<path d="M12 2.6c2.1 2.1 3.2 3.7 3.2 5.7S13.6 12 12 12 8.8 10.3 8.8 8.3 9.9 4.7 12 2.6Z"/><path d="M4 21v-6.4c0-1.5 1.1-2.6 2.6-2.6h10.8c1.5 0 2.6 1.1 2.6 2.6V21"/><path d="M4 21h16M9.5 21v-3.2a2.5 2.5 0 0 1 5 0V21"/>',
+  church: '<path d="M12 2v5.5M9.5 4.8h5"/><path d="M12 7.5 6.2 11.8V21h11.6v-9.2L12 7.5Z"/><path d="M10.2 21v-3.6a1.8 1.8 0 0 1 3.6 0V21"/>',
+  temple: '<circle cx="12" cy="12" r="7.2"/><path d="M12 4.8v14.4M4.8 12h14.4M7 7l10 10M17 7 7 17"/>',
+  book: '<path d="M4.2 5.2C4.2 4 5.2 3 6.4 3H11v18H6.4c-1.2 0-2.2-1-2.2-2.2V5.2Z"/><path d="M19.8 5.2C19.8 4 18.8 3 17.6 3H13v18h4.6c1.2 0 2.2-1 2.2-2.2V5.2Z"/>',
+  check: '<path d="m4.5 12.5 4.6 4.6L19.5 6.8"/>',
+  flame: '<path d="M12 2.8s4.8 4.1 4.8 8.7a4.8 4.8 0 0 1-9.6 0c0-1.9 1-3.1 1-3.1s.9 1.9 1.9 1.9 1.9-1 1.9-2.9c0-1.4 0-4.6 0-4.6Z"/>',
+  candle: '<path d="M12 2c1.4 1.9 1.9 2.9 1.9 3.9a1.9 1.9 0 1 1-3.8 0c0-1 .5-2 1.9-3.9Z"/><rect x="8.2" y="9.6" width="7.6" height="11.4" rx="1.6"/>',
+  compass: '<circle cx="12" cy="12" r="8.6"/><path d="m15.2 8.8-2.6 5.8-5.8 2.6 2.6-5.8 5.8-2.6Z"/>',
+  spark: '<path d="m12 3.4 2.5 5.4 5.9.8-4.3 4 1.1 5.8L12 16.6l-5.2 2.8 1.1-5.8-4.3-4 5.9-.8L12 3.4Z"/>',
+
+  gift: '<rect x="3.6" y="8.6" width="16.8" height="12.4" rx="2"/><path d="M3.6 13.2h16.8M12 8.6V21"/><path d="M12 8.6C10.4 8.6 7.6 8.2 7.6 6.2a2.2 2.2 0 0 1 4.4 0c0 2-.2 2.4 0 2.4Zm0 0c1.6 0 4.4-.4 4.4-2.4a2.2 2.2 0 0 0-4.4 0c0 2 .2 2.4 0 2.4Z"/>',
+  target: '<circle cx="12" cy="12" r="8.4"/><circle cx="12" cy="12" r="4.6"/><circle cx="12" cy="12" r="1.2"/>',
+  flag: '<path d="M6 21V3.8"/><path d="M6 4.6h10.8l-1.8 3.6 1.8 3.6H6"/>',
+  medal: '<circle cx="12" cy="15.2" r="5"/><path d="M8.4 10.6 6.4 3.4h11.2l-2 7.2"/>',
+  hospital: '<rect x="3.6" y="4.6" width="16.8" height="15.4" rx="2.4"/><path d="M12 9v7M8.6 12.5h6.8"/>',
+  tag: '<path d="M11.4 3.6H20v8.6l-8.6 8.6-8.4-8.4 8.4-8.8Z"/><circle cx="16.4" cy="7.6" r="1.3"/>',
+  people: '<circle cx="9" cy="8.4" r="3"/><path d="M3.4 20.4c0-3 2.5-5 5.6-5s5.6 2 5.6 5"/><circle cx="17" cy="9.4" r="2.4"/><path d="M15 15.8c2.9-.4 5.6 1.4 5.6 4.6"/>',
+  anger: '<path d="M4.6 6.4 9 9.4M19.4 6.4 15 9.4M8 15.6c1-1.6 2.4-2.4 4-2.4s3 .8 4 2.4"/><circle cx="12" cy="12" r="9"/>',
+  chat: '<path d="M4 5.6h16v10.2H9.4L4 20V5.6Z"/><path d="M8.4 9.4h7.2M8.4 12.4h4.4"/>',
+  money: '<rect x="3.2" y="7" width="17.6" height="10" rx="2"/><circle cx="12" cy="12" r="2.6"/><path d="M6.4 10v4M17.6 10v4"/>',
+  briefcase: '<rect x="3.2" y="7.6" width="17.6" height="11.6" rx="2"/><path d="M9 7.6V6a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2v1.6M3.2 13h17.6"/>',
+  pin: '<path d="M12 21s6.4-6 6.4-10.4A6.4 6.4 0 0 0 5.6 10.6C5.6 15 12 21 12 21Z"/><circle cx="12" cy="10.4" r="2.4"/>',
+  bell: '<path d="M6.4 17.4h11.2l-1.4-2.4V10a4.2 4.2 0 0 0-8.4 0v5l-1.4 2.4Z"/><path d="M10.2 20.2a2 2 0 0 0 3.6 0"/>',
+  map: '<path d="M3.6 6.4 9 4l6 2.4 5.4-2.4v13.2L15 19.6 9 17.2l-5.4 2.4V6.4Z"/><path d="M9 4v13.2M15 6.4v13.2"/>',
+  taxi: '<path d="M4 16.4v-4l1.8-4.4h12.4L20 12.4v4"/><path d="M4 16.4h16"/><circle cx="7.4" cy="17.6" r="1.8"/><circle cx="16.6" cy="17.6" r="1.8"/><path d="M9.6 8h4.8"/>',
+  siren: '<path d="M6.6 18.4v-5a5.4 5.4 0 0 1 10.8 0v5"/><path d="M4.6 18.4h14.8"/><path d="M12 3v2.2M5.6 6.2l1.6 1.6M18.4 6.2l-1.6 1.6"/>',
+  walk: '<circle cx="13" cy="4.6" r="1.8"/><path d="M11 21l2-5.4-2.2-2.6 1-4.6-3 2"/><path d="M13 15.6 16 21M12.4 8.4 15.6 12"/>',
+  cart: '<circle cx="9.6" cy="19" r="1.6"/><circle cx="17.4" cy="19" r="1.6"/><path d="M3 4h2.4l2.6 10.4h10.6L21 8H6.2"/>',
+  pray: '<path d="M12 3.6c1.6 1.6 2.4 2.9 2.4 4.2a2.4 2.4 0 0 1-4.8 0c0-1.3.8-2.6 2.4-4.2Z"/><path d="M6.6 20.4v-5.2c0-1.4.9-2.4 2.2-2.6l3.2-.6 3.2.6c1.3.2 2.2 1.2 2.2 2.6v5.2"/><path d="M4.4 20.4h15.2"/>',
+  receipt: '<path d="M6 3.4h12v17.2l-3-1.6-3 1.6-3-1.6-3 1.6V3.4Z"/><path d="M9 8h6M9 11.6h6M9 15.2h3.4"/>',
+  crown: '<path d="M4 17.4 5.4 7l4.4 4L12 5.6l2.2 5.4L18.6 7 20 17.4H4Z"/>',
+};
+function ic(name, size) {
+  const d = ICO_PATHS[name];
+  if (!d) return '';
+  const s = size || 16;
+  return '<svg viewBox="0 0 24 24" width="' + s + '" height="' + s + '" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-.16em;display:inline-block">' + d + '</svg>';
+}
+const FAITH_ICON = { muslim: 'masjid', christian: 'church', eastern: 'temple', other: 'candle', atheist: 'compass' };
+function faithIcon(key, size) { return ic(FAITH_ICON[key] || 'candle', size || 16); }
+function placeIcon(p, size) {
+  const m = { masjid: 'masjid', church: 'church', temple: 'temple', kuttab: 'book' };
+  if (m[p.key]) return ic(m[p.key], size || 20);
+  return esc(p.icon);
+}
+
+const EMOJI_ICON = {
+  '🕌': 'masjid', '⛪': 'church', '🛕': 'temple', '📖': 'book', '✅': 'check', '🔥': 'flame',
+  '🕯️': 'candle', '🕯': 'candle', '🧭': 'compass', '🫥': 'compass',
+  '🎁': 'gift', '🎯': 'target', '🏁': 'flag', '🏅': 'medal', '🏥': 'hospital', '🏷': 'tag',
+  '👥': 'people', '💢': 'anger', '💬': 'chat', '💰': 'money', '💼': 'briefcase', '📍': 'pin',
+  '🔔': 'bell', '🗺': 'map', '🚕': 'taxi', '🚨': 'siren', '🚶': 'walk', '🛒': 'cart',
+  '🤲': 'pray', '🥇': 'medal', '🥈': 'medal', '🥉': 'medal', '🧾': 'receipt', '🏆': 'crown',
+};
+const EMOJI_RE = /[\u{1F000}-\u{1FAFF}\u{2600}-\u{27BF}\u{2B00}-\u{2BFF}\u{FE0F}]/gu;
+function swapEmojiIcons(root) {
+  if (!root || !root.querySelectorAll) return;
+  const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, null);
+  const nodes = [];
+  while (walker.nextNode()) {
+    const n = walker.currentNode;
+    const par = n.parentNode;
+    if (!par || (par.closest && par.closest('svg'))) continue;
+    if (n.nodeValue && EMOJI_RE.test(n.nodeValue)) { EMOJI_RE.lastIndex = 0; nodes.push(n); }
+    EMOJI_RE.lastIndex = 0;
+  }
+  nodes.forEach((n) => {
+    const html = n.nodeValue.replace(EMOJI_RE, (m) => (EMOJI_ICON[m] ? ic(EMOJI_ICON[m], 16) : ''));
+    const span = document.createElement('span');
+    span.style.display = 'inline-flex';
+    span.style.alignItems = 'center';
+    span.innerHTML = html;
+    if (n.parentNode) n.parentNode.replaceChild(span, n);
+  });
+}
 function emptyHere(key) {
   const w = S.worship;
   const nx = w && w.next;
   if (isWorshipPlace(key)) {
-    return `<div class="empty"><span class="em">🕯️</span>المكان هادي دلوقتي${nx ? ' — الناس بتيجي وقت ' + esc(nx.name) + ' (' + esc(nx.at) + ')' : ''}</div>`;
+    return `<div class="empty"><span class="em">${ic('candle', 30)}</span>المكان هادي دلوقتي${nx ? ' — الناس بتيجي وقت ' + esc(nx.name) + ' (' + esc(nx.at) + ')' : ''}</div>`;
   }
-  if (key === 'kuttab') return `<div class="empty"><span class="em">📖</span>الحلقة لسه ما بدأتش — اللي بيحضر بيلاقي مكان</div>`;
-  return `<div class="empty"><span class="em">🫥</span>مفيش حد هنا دلوقتي</div>`;
+  if (key === 'kuttab') return `<div class="empty"><span class="em">${ic('book', 30)}</span>الحلقة لسه ما بدأتش — اللي بيحضر بيلاقي مكان</div>`;
+  return `<div class="empty"><span class="em">${ic('compass', 30)}</span>مفيش حد هنا دلوقتي</div>`;
 }
 
 function worshipPlaceCard(key) {
@@ -533,7 +609,7 @@ function worshipPlaceCard(key) {
   const acts = S.wacts || [];
   const crowd = ((w.places || []).find((x) => x.key === key) || {}).crowd || 0;
   return `<div class="card worship" style="margin-top:12px">
-    <div class="between"><div><div style="font-weight:800">${f ? f.emoji + ' ' + esc(f.name) : 'العبادات'}</div>
+    <div class="between"><div><div style="font-weight:800">${f ? faithIcon(f.key) + ' ' + esc(f.name) : 'العبادات'}</div>
       <div class="tiny muted" style="margin-top:3px">${nx ? (nx.open ? 'دلوقتي وقت ' + esc(nx.name) : 'الجاي ' + esc(nx.name) + ' · ' + esc(nx.at) + ' · باقي ' + fmt(nx.in_min) + ' دقيقة') : ''}</div></div>
       <span class="pill">${crowd} واحد جوه</span></div>
     ${!f ? `<p class="small muted" style="margin:10px 0 0">اختار مسارك الأول عشان تعرف مكانك وأوقاتك — ومحدش بيجبرك على حاجة.</p>
@@ -542,17 +618,17 @@ function worshipPlaceCard(key) {
       ${f.place_key ? `<button class="btn ghost" style="margin-top:10px" data-act="worship-go" data-place="${esc(f.place_key)}">روح ${esc(f.place_name || '')}</button>` : ''}` : ''}
     ${f && here ? `<div class="divider"></div>
       <div class="wlist">${today.map((t) => `<div class="wrow${t.open ? ' on' : ''}">
-        <span>${t.done ? '✅' : t.open ? '🟢' : '⚪'}</span><b>${esc(t.name)}</b><i>${esc(t.at)}</i></div>`).join('')}</div>
+        <span>${t.done ? ic('check') : t.open ? '🟢' : '⚪'}</span><b>${esc(t.name)}</b><i>${esc(t.at)}</i></div>`).join('')}</div>
       ${canPray ? `<button class="btn primary" style="margin-top:12px" data-act="pray">🤲 احضر ${esc(nx.name)}</button>`
         : `<button class="btn ghost" style="margin-top:12px" disabled>${nx ? 'مفيش وقت دلوقتي — الجاي ' + esc(nx.at) : 'مفيش أوقات'}</button>`}
-      ${w.streak ? `<div class="tiny gold" style="margin-top:8px">🔥 مواظب ${w.streak} يوم ورا يوم · حضرت ${w.total} مرة</div>` : ''}` : ''}
+      ${w.streak ? `<div class="tiny gold" style="margin-top:8px">${ic('flame')} مواظب ${w.streak} يوم ورا يوم · حضرت ${w.total} مرة</div>` : ''}` : ''}
     ${acts.length ? `<div class="divider"></div>
       <div class="between"><b style="font-size:14px">مواقف النهارده</b><span class="tiny muted">في المكان ده</span></div>
       ${acts.map((a) => `<div class="wact">
         <div style="font-weight:700">${esc(a.title)}</div>
         <div class="tiny muted" style="margin-top:4px">${esc(a.body)}</div>
         ${a.picked !== null && a.picked !== undefined
-          ? `<div class="tiny ok" style="margin-top:8px">✅ ${esc((a.outcome && a.outcome.note) || 'خلصت')}</div>`
+          ? `<div class="tiny ok" style="margin-top:8px">${ic('check')} ${esc((a.outcome && a.outcome.note) || 'خلصت')}</div>`
           : `<div class="acts">${(a.options || []).map((o, i) => `<button class="btn sm ghost" data-act="wact" data-key="${esc(a.key)}" data-idx="${i}">${esc(o)}</button>`).join('')}</div>`}
       </div>`).join('')}` : ''}
   </div>`;
@@ -563,16 +639,16 @@ function kuttabCard() {
   if (!k) return '';
   const rel = RELIGIOSITY[k.religiosity] || RELIGIOSITY.casual;
   return `<div class="card worship" style="margin-top:12px">
-    <div class="between"><div><div style="font-weight:800">📖 ${esc(k.study_name || 'حلقة علم')}</div>
-      <div class="tiny muted" style="margin-top:3px">${k.faith ? esc(k.faith.emoji + ' ' + k.faith.name) : 'اختار مسارك الأول'} · ${rel.emoji} ${esc(rel.name)}</div></div>
+    <div class="between"><div><div style="font-weight:800">${ic('book')} ${esc(k.study_name || 'حلقة علم')}</div>
+      <div class="tiny muted" style="margin-top:3px">${k.faith ? faithIcon(k.faith.key) + ' ' + esc(k.faith.name) : 'اختار مسارك الأول'} · ${ic(rel.icon)} ${esc(rel.name)}</div></div>
       <span class="pill">${k.crowd} واحد جوه</span></div>
     <p class="tiny muted" style="margin:10px 0 0">حلقة كل يوم: تقعد، تسمع، وتحفظ. مش إجباري على حد، واللي يحضر بيكسب من نوع اللي عمله.</p>
     ${k.studied_today
-      ? `<button class="btn ghost" style="margin-top:12px" disabled>✅ حضرت الحلقة النهارده — تعالى بكرة</button>`
+      ? `<button class="btn ghost" style="margin-top:12px" disabled>${ic('check')} حضرت الحلقة النهارده — تعالى بكرة</button>`
       : k.faith
-        ? `<button class="btn primary" style="margin-top:12px" data-act="study">📖 احضر ${esc(k.study_name || 'الحلقة')} · سمعة +${(k.reward || {}).rep || 2}</button>`
+        ? `<button class="btn primary" style="margin-top:12px" data-act="study">${ic('book')} احضر ${esc(k.study_name || 'الحلقة')} · سمعة +${(k.reward || {}).rep || 2}</button>`
         : `<button class="btn primary" style="margin-top:12px" data-act="faith-sheet">اختار مسارك الأول</button>`}
-    ${k.streak ? `<div class="tiny gold" style="margin-top:8px">🔥 ${k.streak} يوم ورا يوم · حضرت ${k.total} حلقة</div>` : (k.total ? `<div class="tiny muted" style="margin-top:8px">حضرت ${k.total} حلقة قبل كده</div>` : '')}
+    ${k.streak ? `<div class="tiny gold" style="margin-top:8px">${ic('flame')} ${k.streak} يوم ورا يوم · حضرت ${k.total} حلقة</div>` : (k.total ? `<div class="tiny muted" style="margin-top:8px">حضرت ${k.total} حلقة قبل كده</div>` : '')}
   </div>`;
 }
 
@@ -581,7 +657,7 @@ function sheetFaith() {
   const list = (w && w.faiths) || [];
   openSheet(`<h3>مسارك في العبادات</h3>
     <p class="small muted">كل مسار له مكانه وأوقاته وحكاياته. مفيش مسار أحسن من التاني، ومحدش بيجبرك على حاجة — وتقدر تغيّره في أي وقت.</p>
-    <div class="acts">${list.map((f) => `<button class="btn ${w && w.faith && w.faith.key === f.key ? 'primary' : 'ghost'}" data-act="set-faith" data-faith="${esc(f.key)}">${f.emoji} ${esc(f.name)}</button>`).join('')}</div>
+    <div class="acts">${list.map((f) => `<button class="btn ${w && w.faith && w.faith.key === f.key ? 'primary' : 'ghost'}" data-act="set-faith" data-faith="${esc(f.key)}">${faithIcon(f.key)} ${esc(f.name)}</button>`).join('')}</div>
     <button class="btn" data-close="1">تمام</button>`);
 }
 
@@ -715,7 +791,7 @@ function viewMarket() {
   const feed = S.feed || [];
   return `${header()}
   <div class="sec-title"><h2>السوق</h2><button class="btn sm ghost" data-act="sell">+ اعرض حاجة</button></div>
-  ${feed.length ? `<div class="ticker">${feed.map((f) => `<div class="tk">✅ ${esc(f.buyer)} اشترى «${esc(f.title)}» من ${esc(f.seller)} بـ ${money(f.price)}</div>`).join('')}</div>` : ''}
+  ${feed.length ? `<div class="ticker">${feed.map((f) => `<div class="tk">${ic('check',13)} ${esc(f.buyer)} اشترى «${esc(f.title)}» من ${esc(f.seller)} بـ ${money(f.price)}</div>`).join('')}</div>` : ''}
   <div class="list" style="margin-top:12px">
     ${(S.listings || []).length ? S.listings.map((l) => `
       <div class="item">
@@ -1025,7 +1101,7 @@ function viewPlace(key) {
   return `${header()}
   <div class="card" style="border-color:${accent}33">
     <div class="row">
-      <div class="place-badge" style="border-color:${accent};width:52px;height:52px;font-size:24px">${p.icon}</div>
+      <div class="place-badge" style="border-color:${accent};width:52px;height:52px;font-size:24px">${placeIcon(p, 26)}</div>
       <div class="grow"><div style="font-weight:800;font-size:19px">${esc(p.name)}</div>
         <div class="tiny muted">${esc(p.blurb || '')}</div></div>
       ${iAmHere ? `<span class="pill t-ok">انت هنا</span>` : ''}
@@ -1085,7 +1161,7 @@ function viewPlace(key) {
   <div class="sec-title"><h2>روح فين؟</h2><span class="more">امشي ببلاش أو اطلب عربية</span></div>
   <div class="list">
     ${travel.map(({ x, walkS, fare }) => `<button class="item" data-act="place-sheet" data-place="${esc(x.key)}">
-      <div class="av">${x.icon}</div>
+      <div class="av">${placeIcon(x, 20)}</div>
       <div class="grow"><div class="t">${esc(x.name)}</div><div class="s">🚶 ${walkS} ثانية · 🚕 ${money(fare)}</div></div>
       <div class="end muted">›</div></button>`).join('')}
   </div>
@@ -1106,7 +1182,7 @@ function sheetPlace(key) {
   const fare = Math.max(10, Math.round(8 + dist * 0.6));
   openSheet(`
     <div class="row" style="margin-bottom:10px">
-      <div class="place-badge" style="border-color:${PLACE_ACCENT[key] || '#2a3a4b'}">${p.icon}</div>
+      <div class="place-badge" style="border-color:${PLACE_ACCENT[key] || '#2a3a4b'}">${placeIcon(p, 20)}</div>
       <div class="grow"><h3>${esc(p.name)}</h3><div class="tiny muted">${esc(p.blurb || '')}</div>
         ${who.length ? `<div class="row" style="margin-top:8px">${who.slice(0, 6).map((w) => `<div class="mini-av">${avatarSVG(w.id, 26)}</div>`).join('')}
           <span class="tiny muted" style="margin-inline-start:6px">${who.length} هنا</span></div>` : `<div class="tiny muted" style="margin-top:6px">مفيش حد هنا دلوقتي</div>`}</div>
@@ -1135,7 +1211,7 @@ function sheetPlayer(id) {
     </div>
     <div class="small muted">تحب تعزمه تقابلك فين؟</div>
     <div class="acts">
-      ${live.map((x) => `<button class="btn ghost" data-act="invite" data-player="${p.id}" data-place="${esc(x.key)}">${x.icon} قابلني في ${esc(PLACE_SHORT[x.key] || x.name)}</button>`).join('')}
+      ${live.map((x) => `<button class="btn ghost" data-act="invite" data-player="${p.id}" data-place="${esc(x.key)}">${placeIcon(x, 16)} قابلني في ${esc(PLACE_SHORT[x.key] || x.name)}</button>`).join('')}
       ${S.me && S.me.id !== p.id ? `<button class="btn ghost" data-act="dm" data-player="${p.id}">💬 ابعتله رسالة</button>` : ''}
       ${S.me && S.me.place === p.place && !p.moving_to && S.me.id !== p.id && S.me.health >= 40
         ? `<button class="btn red" data-act="rob" data-player="${p.id}">😈 حاول تسرقه</button>` : ''}
@@ -1218,7 +1294,7 @@ async function act(name, el) {
     } else if (name === 'mission-claim') {
       const r = await authed('al_mission_claim', { p_kind: el.dataset.kind });
       S.me = r.me;
-      toast('خدت ' + fmt(r.reward) + ' ج.م على المهمة ✅');
+      toast('خدت ' + fmt(r.reward) + ' ج.م على المهمة');
       await loadMissions();
       app().innerHTML = viewMap(); bind(); paintMap();
     } else if (name === 'event-open') {
@@ -1491,7 +1567,7 @@ function eventCard() {
   const soon = e.phase === 'soon';
   const mins = Math.max(0, Math.round((e.seconds || 0) / 60));
   return `<div class="evcard${live ? ' live' : ''}" data-act="event-open">
-    <div class="row"><div class="evicon">${live ? '🔥' : soon ? '⏳' : '🏁'}</div>
+    <div class="row"><div class="evicon">${live ? ic('flame',26) : soon ? ic('candle',26) : ic('check',26)}</div>
       <div class="grow"><div class="evtitle">${esc(e.title)}</div>
         <div class="evblurb">${esc(e.blurb)}</div></div></div>
     <div class="between" style="margin-top:8px">
@@ -2302,7 +2378,7 @@ function viewEvent() {
   return `${header()}
   <div class="sec-title"><h2>حدث الليلة</h2><span class="more">كل يوم ٩ بالليل</span></div>
   <div class="card" style="text-align:center">
-    <div style="font-size:32px">${live ? '🔥' : '🌙'}</div>
+    <div style="font-size:32px">${live ? ic('flame',30) : ic('candle',30)}</div>
     <div style="font-weight:800;font-size:20px;margin-top:4px">${esc(e.title)}</div>
     <div class="small muted" style="margin-top:6px">${esc(e.blurb)}</div>
     <div class="tiny ${live ? 'gold' : 'muted'}" style="margin-top:8px">${live ? 'فاضل ' + mins + ' دقيقة' : e.phase === 'soon' ? 'بيبدأ بعد ' + mins + ' دقيقة' : 'خلص — النتايج تحت'}</div>
@@ -2634,6 +2710,7 @@ async function render() {
 /* ---------------- events ---------------- */
 function bind() {
   const root = app();
+  try { swapEmojiIcons(root); } catch (e) { }
   root.querySelectorAll('[data-nav]').forEach((n) => n.addEventListener('click', () => { location.hash = n.dataset.nav; }));
 
   const su = root.querySelector('#f-signup');
