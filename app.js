@@ -35,6 +35,7 @@ const S = {
   kuttab: null,
   clothes: null,
   money: null,
+  npcs: [],
   voiceList: null,
   away: null,
   home: null,
@@ -339,6 +340,33 @@ function playerXY(pl) {
   return { x: a.x + Math.cos(ang) * r, y: a.y + Math.sin(ang) * r };
 }
 
+function npcsSVG() {
+  const list = (S.npcs || []).filter((n) => n.place || n.moving_to);
+  if (!list.length) return '';
+  const now = Date.now();
+  return list.map((n) => {
+    let a = placePos(n.place);
+    let b = n.moving_to ? placePos(n.moving_to) : null;
+    if (!a) return '';
+    let x = a.x, y = a.y, walking = false;
+    if (b) {
+      const t0 = n.move_started ? new Date(n.move_started).getTime() : now;
+      const t1 = n.arrives_at ? new Date(n.arrives_at).getTime() : now;
+      const k = t1 > t0 ? Math.max(0, Math.min(1, (now - t0) / (t1 - t0))) : 1;
+      x = a.x + (b.x - a.x) * k;
+      y = a.y + (b.y - a.y) * k;
+      walking = true;
+    } else {
+      y = y + 6.4;
+    }
+    return `<g class="npc${walking ? ' walk' : ''}">
+      <circle cx="${x}" cy="${y}" r="1.9" fill="${n.faith === 'christian' ? '#d9b06a' : n.faith === 'muslim' ? '#6fd3a3' : n.faith === 'eastern' ? '#b48ce0' : '#8fa0b3'}" opacity=".95"/>
+      <circle cx="${x}" cy="${y}" r="3.4" fill="none" stroke="#0b131b" stroke-width=".5" opacity=".6"/>
+      ${walking ? `<text x="${x}" y="${y - 3.4}" text-anchor="middle" font-size="2.4" fill="#c6d5e4" font-family="inherit">${esc(n.name.split(' ')[0])}</text>` : ''}
+    </g>`;
+  }).join('');
+}
+
 function mapSVG(opts) {
   const preview = !!(opts && opts.preview);
   const me = preview ? null : S.me;
@@ -351,7 +379,7 @@ function mapSVG(opts) {
   if (me) add(me, true);
   if (!preview) S.players.forEach((pl) => add(pl, false));
 
-  const places = S.places.map(placeArt).join('');
+  const places = S.places.map(placeArt).join('') + (preview ? '' : npcsSVG());
 
   const clusters = Object.entries(byPlace).map(([key, list]) => {
     const p = placePos(key);
@@ -507,9 +535,10 @@ function worshipStrip() {
 function ambientPeople(key) {
   if (!isWorshipPlace(key) && key !== 'kuttab') return '';
   const w = S.worship;
-  const crowd = key === 'kuttab'
+  const real = (S.npcs || []).filter((n) => n.place === key && !n.moving_to).length;
+  const crowd = real || (key === 'kuttab'
     ? ((S.kuttab && S.kuttab.crowd) || 0)
-    : (((w && w.places) || []).find((x) => x.key === key) || {}).crowd || 0;
+    : (((w && w.places) || []).find((x) => x.key === key) || {}).crowd || 0);
   if (!crowd) return '';
   const seed = key.length * 7 + crowd;
   const n = Math.min(8, crowd);
@@ -2577,6 +2606,11 @@ async function loadNotices() {
   S.notices = r.notices || [];
 }
 
+async function loadNPCs() {
+  try { const r = await authed('al_npcs_state', {}); S.npcs = r.npcs || []; }
+  catch (e) { }
+}
+
 async function refreshMap() {
   if (!S.token) return;
   try {
@@ -2584,6 +2618,7 @@ async function refreshMap() {
     S.me = r.me;
     S.places = r.places || [];
     S.players = r.players || [];
+    await loadNPCs();
     if (Number(r.invites_pending || 0) > S.invites) toast('وصلتك دعوة جديدة ✉️');
     S.invites = Number(r.invites_pending || 0);
     if (Date.now() - (S.missAt || 0) > 20000) {
