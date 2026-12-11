@@ -384,6 +384,17 @@ function viewBank() {
     </div>
     <button class="btn primary" type="submit" style="margin-top:14px">حوّل</button>
   </form>
+  <div class="sec-title"><h2>سلفة من البنك</h2><span class="more">${S.loan ? 'عندك سلفة مفتوحة' : 'حدك ' + money(S.loanLimit || 0)}</span></div>
+  <div class="card">
+    ${S.loan ? `<div class="between"><div><div style="font-weight:700">سلفة ${money(S.loan.principal)}</div>
+        <div class="tiny muted">تسدد ${money(S.loan.due_amount)} · آخر ميعاد ${dayMonth(S.loan.due_at)}</div></div>
+        <button class="btn sm primary" data-act="repay">سدّد</button></div>`
+      : `<div class="tiny muted" style="margin-bottom:8px">الحد بيزيد مع يوميتك وسمعتك. الفايدة ١٠٪، وميعاد السداد ٣ أيام — لو اتأخرت سمعتك بتقع وبتتشهر.</div>
+      <form id="f-loan" class="form">
+        <div class="row" style="gap:8px"><input name="amount" inputmode="decimal" type="number" min="1" placeholder="المبلغ" required style="flex:1">
+        <button class="btn sm primary" type="submit" style="width:auto">خد سلفة</button></div>
+      </form>`}
+  </div>
   <div class="sec-title"><h2>سجل الحركات</h2><span class="more">آخر ${(S.ledger || []).length}</span></div>
   <div class="list">
     ${(S.ledger || []).length ? S.ledger.map((t) => {
@@ -413,6 +424,11 @@ function viewOrders() {
           <div class="gold" style="font-weight:800">${money(o.price)}</div>
         </div>
         <div class="tiny ${o.status === 'released' ? 'green' : o.status === 'refunded' ? 'red' : 'blue'}" style="margin-top:8px">${st}${o.status === 'released' && o.side === 'seller' ? ` · قبضت ${money(Number(o.price) - Number(o.fee))} بعد العمولة` : ''}</div>
+        ${o.status === 'released' && o.side === 'buyer' && !o.rated ? `<div style="margin-top:10px">
+          <div class="tiny muted">قيّم ${esc(o.other_name)} (سمعته ${o.other_rep})</div>
+          <div class="row" style="margin-top:6px;gap:6px">
+            ${[1, 2, 3, 4, 5].map((n) => `<button class="btn sm ghost" data-act="rate" data-id="${o.id}" data-stars="${n}" style="padding:7px 10px">${n}★</button>`).join('')}
+          </div></div>` : ''}
         ${o.status === 'escrow' ? `<div class="grid2" style="margin-top:10px">
           ${o.side === 'buyer'
           ? `<button class="btn sm green" data-act="confirm" data-id="${o.id}">استلمت — حرّر الفلوس</button>`
@@ -441,13 +457,21 @@ function viewMe() {
     <div class="between" style="margin-top:6px"><span class="muted small">مستواك</span><b>${esc(me.tier)}</b></div>
   </div>
 
-  <div class="sec-title"><h2>الشغل</h2><span class="more">كل نص ساعة</span></div>
+  <div class="sec-title"><h2>الشغل</h2><span class="more">ميعادك ${me.shift_start}:00 – ${me.shift_end}:00</span></div>
   <div class="card">
     <div class="between"><div><div style="font-weight:700">${esc(me.job_title || '')}</div>
-      <div class="tiny muted">كل مرة بتاخد ربع يوميتك</div></div>
-      <button class="btn sm ${ready ? 'primary' : 'ghost'}" data-act="work" ${ready ? '' : 'disabled'} id="workbtn">
-        ${ready ? 'اشتغل' : 'استنى ' + left + 'ث'}
+      <div class="tiny muted">${me.on_shift ? 'في ميعاد الشغل — كل مرة ربع يوميتك (' + money(me.daily_income / 4) + ')' : 'بره ميعاد الشغل — الشغل من ' + me.shift_start + ':00 لـ ' + me.shift_end + ':00'}</div>
+      ${me.missed_days ? `<div class="tiny red">فاتك ${me.missed_days} يوم شغل — اليومية اتخصمت</div>` : ''}</div>
+      <button class="btn sm ${ready && me.on_shift ? 'primary' : 'ghost'}" data-act="work" ${ready && me.on_shift ? '' : 'disabled'} id="workbtn">
+        ${!me.on_shift ? 'مش في ميعادك' : ready ? 'اشتغل' : 'استنى ' + left + 'ث'}
       </button></div>
+  </div>
+  <div class="card" style="margin-top:12px">
+    <div class="between"><span class="muted small">سمعتك في عالم</span><b class="${me.rep >= 70 ? 'green' : me.rep >= 40 ? 'gold' : 'red'}">${me.rep}/100</b></div>
+    <div style="height:7px;border-radius:4px;background:var(--panel3);margin-top:8px;overflow:hidden">
+      <div style="height:100%;width:${me.rep}%;background:${me.rep >= 70 ? 'var(--green)' : me.rep >= 40 ? 'var(--gold)' : 'var(--red)'}"></div>
+    </div>
+    <div class="tiny muted" style="margin-top:6px">السمعة بتزيد من تقييم المشترين، وبتقل لو غبت عن شغلك أو أخّرت سلفة.</div>
   </div>
 
   <div class="sec-title"><h2>حاجاتك</h2></div>
@@ -638,6 +662,15 @@ async function act(name, el) {
       await loadMarket(); render();
     } else if (name === 'nudge') {
       toast('المشتري لسه ما أكدش الاستلام');
+    } else if (name === 'rate') {
+      const r = await authed('al_rate', { p_order_id: Number(id), p_stars: Number(el.dataset.stars) });
+      toast('شكرًا — سمعته بقت ' + r.seller_rep + '/100');
+      await loadOrders(); render();
+    } else if (name === 'repay') {
+      const r = await authed('al_repay', {});
+      S.me = r.me;
+      toast('سدّدت السلفة، سمعتك زادت');
+      await loadBank(); render();
     } else if (name === 'work') {
       const r = await authed('al_work', {});
       S.me = r.me;
@@ -688,8 +721,9 @@ async function loadMarket() {
   S.me = r.me; S.listings = r.listings || []; S.feed = r.feed || [];
 }
 async function loadBank() {
-  const r = await authed('al_ledger', {});
+  const [r, l] = await Promise.all([authed('al_ledger', {}), authed('al_loan_info', {})]);
   S.me = r.me; S.ledger = r.rows || [];
+  S.loanLimit = l.limit; S.loan = l.loan;
 }
 async function loadOrders() {
   const r = await authed('al_orders', {});
@@ -819,6 +853,18 @@ function bind() {
       });
       S.me = r.me;
       toast('حوّلت ' + money(r.amount) + ' لـ ' + r.to);
+      await loadBank(); render();
+    } catch (err) { toast(err.message, true); b.disabled = false; }
+  });
+
+  const lf = root.querySelector('#f-loan');
+  if (lf) lf.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const b = lf.querySelector('button[type=submit]'); b.disabled = true;
+    try {
+      const r = await authed('al_borrow', { p_amount: Number(lf.amount.value) });
+      S.me = r.me;
+      toast('خدت السلفة — سدّدها خلال ٣ أيام');
       await loadBank(); render();
     } catch (err) { toast(err.message, true); b.disabled = false; }
   });
