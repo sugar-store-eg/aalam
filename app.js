@@ -497,6 +497,21 @@ function worshipStrip() {
   </div>`;
 }
 
+function ambientPeople(key) {
+  if (!isWorshipPlace(key) && key !== 'kuttab') return '';
+  const w = S.worship;
+  const crowd = key === 'kuttab'
+    ? ((S.kuttab && S.kuttab.crowd) || 0)
+    : (((w && w.places) || []).find((x) => x.key === key) || {}).crowd || 0;
+  if (!crowd) return '';
+  const seed = key.length * 7 + crowd;
+  const n = Math.min(8, crowd);
+  const items = [];
+  for (let i = 0; i < n; i++) items.push(`<div class="mini-av" style="opacity:.5">${avatarSVG(seed + i * 13, 26)}</div>`);
+  return `<div class="ambient"><div class="row">${items.join('')}</div>
+    <div class="tiny muted" style="margin-top:6px">ناس المدينة في المكان دلوقتي (${crowd})</div></div>`;
+}
+
 function emptyHere(key) {
   const w = S.worship;
   const nx = w && w.next;
@@ -1047,6 +1062,7 @@ function viewPlace(key) {
 
   ${isWorshipPlace(key) ? worshipPlaceCard(key) : ''}
   ${key === 'kuttab' ? kuttabCard() : ''}
+  ${ambientPeople(key)}
 
   <div class="sec-title"><h2>الناس هنا</h2><span class="more">${here.length ? here.length + ' واحد' : ''}</span></div>
   <div class="list">

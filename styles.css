@@ -445,3 +445,7 @@ button.item:active{transform:scale(.995)}
 .wact{margin-top:10px;padding:10px;border-radius:11px;background:var(--panel3)}
 .wact .acts{margin-top:8px;display:flex;flex-wrap:wrap;gap:6px}
 .tiny.ok{color:var(--green)}
+
+.ambient{margin-top:10px;padding:10px 12px;border-radius:12px;background:var(--panel3)}
+.ambient .row{display:flex;gap:-4px}
+.ambient .mini-av{margin-inline-end:-6px}
