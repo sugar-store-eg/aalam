@@ -477,7 +477,8 @@ function viewMap() {
     <div class="map-hint"><span>دوس على مكان تروحه</span><span id="pcount">${S.players.length + 1} في العالم</span></div>
   </div>
   <div class="sec-title"><h2>الناس في عالم</h2><span class="more">دوس على حد تعزمه</span></div>
-  <div class="list" id="plist">${peopleHTML()}</div>`;
+  <div class="list" id="plist">${peopleHTML()}</div>
+  ${nav()}`;
 }
 
 function viewMarket() {
@@ -503,7 +504,8 @@ function viewMarket() {
         </div>
       </div>`).join('') : `<div class="empty"><span class="em">🛍️</span>مفيش حاجة معروضة دلوقتي — اعرض انت أول واحدة</div>`}
   </div>
-  <p class="tiny muted" style="margin-top:14px">الفلوس بتتحجز منك في الضمان، ومبتوصلش للبايع غير لما تدوس «استلمت». البايع بياخد المبلغ ناقص عمولة ٥٪.</p>`;
+  <p class="tiny muted" style="margin-top:14px">الفلوس بتتحجز منك في الضمان، ومبتوصلش للبايع غير لما تدوس «استلمت». البايع بياخد المبلغ ناقص عمولة ٥٪.</p>
+  ${nav()}`;
 }
 
 function viewBank() {
@@ -545,7 +547,8 @@ function viewBank() {
         <div class="grow"><div class="t">${esc(t.note || t.kind)}</div>
           <div class="s">${t.other_name ? esc(t.other_name) + ' · ' : ''}${when(t.created_at)} · ${clock(t.created_at)}</div></div>
         <div class="end ${pos ? 'amt-pos' : 'amt-neg'}">${pos ? '+' : '−'}${fmt(Math.abs(t.amount))}</div>
-      </div>`;
+      </div>
+  ${nav()}`;
     }).join('') : `<div class="empty"><span class="em">🧾</span>مفيش حركات لسه</div>`}
   </div>`;
 }
@@ -575,7 +578,8 @@ function viewOrders() {
           : `<button class="btn sm ghost" data-act="nudge" data-id="${o.id}">فاتح الطلب</button>`}
           <button class="btn sm red" data-act="cancel-order" data-id="${o.id}">إلغاء</button>
         </div>` : ''}
-      </div>`;
+      </div>
+  ${nav()}`;
     }).join('') : `<div class="empty"><span class="em">📦</span>مفيش طلبات — اشتري حاجة من السوق</div>`}
   </div>`;
 }
@@ -621,7 +625,8 @@ function viewMe() {
     <a class="item" href="#/bank"><div class="av">🧾</div><div class="grow"><div class="t">سجل الحركات</div><div class="s">مين دفع لمين وإمتى</div></div><div class="end muted">›</div></a>
   </div>
   <button class="btn ghost" style="margin-top:18px" data-act="logout">تسجيل خروج</button>
-  <p class="tiny muted" style="text-align:center;margin-top:14px">فلوس عالم خيالية للعب بس.</p>`;
+  <p class="tiny muted" style="text-align:center;margin-top:14px">فلوس عالم خيالية للعب بس.</p>
+  ${nav()}`;
 }
 
 function viewInvites() {
@@ -646,7 +651,8 @@ function viewInvites() {
     ${out.map((i) => `<div class="item"><div class="av">${i.place_icon || '📍'}</div>
       <div class="grow"><div class="t">${esc(i.to_name)}</div><div class="s">${esc(i.place_name)} · ${when(i.created_at)}</div></div>
       <div class="end tiny ${i.status === 'accepted' ? 'green' : i.status === 'pending' ? 'muted' : 'red'}">${i.status === 'accepted' ? 'وافق' : i.status === 'pending' ? 'مستنية' : 'رفض'}</div></div>`).join('')}
-  </div>` : ''}`;
+  </div>` : ''}
+  ${nav()}`;
 }
 
 function viewPlace(key) {
@@ -663,7 +669,8 @@ function viewPlace(key) {
   <div class="list">
     ${here.length ? here.map((x) => `<div class="item"><div class="av">${esc((x.name || '?').slice(0, 1))}</div>
       <div class="grow"><div class="t">${esc(x.name)} ${pin(x.tier)}</div><div class="s">${esc(x.job || '')}</div></div></div>`).join('') : `<div class="empty">مفيش حد هنا دلوقتي</div>`}
-  </div>`;
+  </div>
+  ${nav()}`;
 }
 
 /* ---------------- sheets ---------------- */
