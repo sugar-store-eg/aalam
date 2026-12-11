@@ -497,6 +497,16 @@ function worshipStrip() {
   </div>`;
 }
 
+function emptyHere(key) {
+  const w = S.worship;
+  const nx = w && w.next;
+  if (isWorshipPlace(key)) {
+    return `<div class="empty"><span class="em">🕯️</span>المكان هادي دلوقتي${nx ? ' — الناس بتيجي وقت ' + esc(nx.name) + ' (' + esc(nx.at) + ')' : ''}</div>`;
+  }
+  if (key === 'kuttab') return `<div class="empty"><span class="em">📖</span>الحلقة لسه ما بدأتش — اللي بيحضر بيلاقي مكان</div>`;
+  return `<div class="empty"><span class="em">🫥</span>مفيش حد هنا دلوقتي</div>`;
+}
+
 function worshipPlaceCard(key) {
   const w = S.worship;
   if (!w) return '';
@@ -1043,7 +1053,7 @@ function viewPlace(key) {
     ${here.length ? here.map((x) => `<div class="item" data-player="${x.id}">
       <div class="av" style="width:38px;height:38px;border-radius:50%;overflow:hidden;background:none">${avatarSVG(x.id, 38, x.id === me.id ? '#e6b95f' : '')}</div>
       <div class="grow"><div class="t">${esc(x.name)} ${pin(x.tier)}</div><div class="s">${esc(x.job || '')}</div></div>
-      <div class="end muted">›</div></div>`).join('') : `<div class="empty"><span class="em">🫥</span>مفيش حد هنا دلوقتي</div>`}
+      <div class="end muted">›</div></div>`).join('') : emptyHere(key)}
   </div>
 
   <div class="sec-title"><h2>كلام المكان</h2><span class="more">اللي هنا بس يسمع</span></div>
