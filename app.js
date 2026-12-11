@@ -263,7 +263,7 @@ function river() {
 }
 
 /* مبنى المكان */
-const MAP_GLYPH = { masjid: '☪', church: '✝', temple: '☸', kuttab: '✎', hospital: '+', police: '★' };
+const MAP_GLYPH = { masjid: '☪', church: '✝', temple: '☸', kuttab: '✎', hospital: '+', police: '★', bank: '▤', home: '⌂', market: '▦', cafe: '☕', gym: '≡', airport: '✈', bar: '▽', tech: '▣' };
 function placeArt(p) {
   const acc = PLACE_ACCENT[p.key] || '#8fa0b3';
   const x = Number(p.x), y = Number(p.y);
@@ -543,6 +543,15 @@ const ICO_PATHS = {
   cart: '<circle cx="9.6" cy="19" r="1.6"/><circle cx="17.4" cy="19" r="1.6"/><path d="M3 4h2.4l2.6 10.4h10.6L21 8H6.2"/>',
   pray: '<path d="M12 3.6c1.6 1.6 2.4 2.9 2.4 4.2a2.4 2.4 0 0 1-4.8 0c0-1.3.8-2.6 2.4-4.2Z"/><path d="M6.6 20.4v-5.2c0-1.4.9-2.4 2.2-2.6l3.2-.6 3.2.6c1.3.2 2.2 1.2 2.2 2.6v5.2"/><path d="M4.4 20.4h15.2"/>',
   receipt: '<path d="M6 3.4h12v17.2l-3-1.6-3 1.6-3-1.6-3 1.6V3.4Z"/><path d="M9 8h6M9 11.6h6M9 15.2h3.4"/>',
+  house: '<path d="M4 10.4 12 3.8l8 6.6V20a1 1 0 0 1-1 1h-4.6v-6.2H9.6V21H5a1 1 0 0 1-1-1v-9.6Z"/>',
+  shop: '<path d="M4 8.6h16l-1.2 11.4a1 1 0 0 1-1 .9H6.2a1 1 0 0 1-1-.9L4 8.6Z"/><path d="M8.6 8.6V6.4a3.4 3.4 0 0 1 6.8 0v2.2"/>',
+  bank: '<path d="M3.4 9.4 12 4l8.6 5.4"/><path d="M5.6 10.6v7.8M9.6 10.6v7.8M14.4 10.6v7.8M18.4 10.6v7.8"/><path d="M3.4 20.4h17.2"/>',
+  cup: '<path d="M5 6.4h11v6.4a5.5 5.5 0 0 1-11 0V6.4Z"/><path d="M16 8.4h1.8a2.6 2.6 0 0 1 0 5.2H16"/><path d="M4 20.4h13"/>',
+  gym: '<path d="M4 9.6v4.8M7 7.4v9.2M17 7.4v9.2M20 9.6v4.8M7 12h10"/>',
+  shield: '<path d="M12 3.4 5.4 6v6.2c0 4 2.8 7 6.6 8.4 3.8-1.4 6.6-4.4 6.6-8.4V6L12 3.4Z"/>',
+  plane: '<path d="M10.4 3.6 13 11l7 2.6v2l-7-1.4-1.2 4 2.2 1.6v1.4L12 20.4l-2 1.4v-1.4l2.2-1.6-1.2-4-7 1.4v-2L11 11.6l.4-8Z"/>',
+  glass: '<path d="M5.4 4.6h13.2L12 13.4 5.4 4.6Z"/><path d="M12 13.4V19M8.6 19h6.8"/>',
+  laptop: '<rect x="5" y="5.6" width="14" height="9.4" rx="1.6"/><path d="M3.4 18.4h17.2"/>',
   crown: '<path d="M4 17.4 5.4 7l4.4 4L12 5.6l2.2 5.4L18.6 7 20 17.4H4Z"/>',
 };
 function ic(name, size) {
@@ -554,9 +563,8 @@ function ic(name, size) {
 const FAITH_ICON = { muslim: 'masjid', christian: 'church', eastern: 'temple', other: 'candle', atheist: 'compass' };
 function faithIcon(key, size) { return ic(FAITH_ICON[key] || 'candle', size || 16); }
 function placeIcon(p, size) {
-  const m = { masjid: 'masjid', church: 'church', temple: 'temple', kuttab: 'book' };
-  if (m[p.key]) return ic(m[p.key], size || 20);
-  return esc(p.icon);
+  const m = { masjid: 'masjid', church: 'church', temple: 'temple', kuttab: 'book', home: 'house', market: 'shop', bank: 'bank', cafe: 'cup', gym: 'gym', police: 'shield', airport: 'plane', bar: 'glass', tech: 'laptop', hospital: 'hospital' };
+  return ic(m[p.key] || 'pin', size || 20);
 }
 
 const EMOJI_ICON = {
