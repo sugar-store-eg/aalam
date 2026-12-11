@@ -426,7 +426,7 @@ const WORSHIP_KEYS = ['masjid', 'church', 'temple'];
 function isWorshipPlace(k) { return WORSHIP_KEYS.indexOf(k) >= 0; }
 
 async function loadWorship() {
-  try { const r = await authed('al_worship_state', {}); S.me = r.me || S.me; S.worship = r; }
+  try { const day = new URLSearchParams(location.search).get('day'); const r = await authed('al_worship_state', day ? { p_day: day } : {}); S.me = r.me || S.me; S.worship = r; }
   catch (e) { S.worship = null; }
 }
 async function loadWActs() {
@@ -609,7 +609,7 @@ function worshipPlaceCard(key) {
   const acts = S.wacts || [];
   const crowd = ((w.places || []).find((x) => x.key === key) || {}).crowd || 0;
   return `<div class="card worship" style="margin-top:12px">
-    <div class="between"><div><div style="font-weight:800">${f ? faithIcon(f.key) + ' ' + esc(f.name) : 'العبادات'}</div>
+    <div class="between"><div><div style="font-weight:800">${f ? faithIcon(f.key) + ' ' + esc(f.name) : 'العبادات'}${w.preview ? ' · معاينة ' + esc(w.day) : ''}</div>
       <div class="tiny muted" style="margin-top:3px">${nx ? (nx.open ? 'دلوقتي وقت ' + esc(nx.name) : 'الجاي ' + esc(nx.name) + ' · ' + esc(nx.at) + ' · باقي ' + fmt(nx.in_min) + ' دقيقة') : ''}</div></div>
       <span class="pill">${crowd} واحد جوه</span></div>
     ${!f ? `<p class="small muted" style="margin:10px 0 0">اختار مسارك الأول عشان تعرف مكانك وأوقاتك — ومحدش بيجبرك على حاجة.</p>
