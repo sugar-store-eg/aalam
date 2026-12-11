@@ -580,7 +580,7 @@ function swapEmojiIcons(root) {
     EMOJI_RE.lastIndex = 0;
   }
   nodes.forEach((n) => {
-    const html = n.nodeValue.replace(EMOJI_RE, (m) => (EMOJI_ICON[m] ? ic(EMOJI_ICON[m], 16) : ''));
+    const html = n.nodeValue.replace(EMOJI_RE, (m) => (EMOJI_ICON[m] ? ic(EMOJI_ICON[m], 16) : m));
     const span = document.createElement('span');
     span.style.display = 'inline-flex';
     span.style.alignItems = 'center';
