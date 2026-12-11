@@ -1024,7 +1024,7 @@ async function act(name, el) {
     } else if (name === 'voice-retry') {
       sheetVoiceConsent(Number(id), el.dataset.name, S.voiceCode || '');
     } else if (name === 'voice-close-room') {
-      await authed('al_voice_leave', { p_room: Number(id) });
+      await authed('al_voice_close', { p_room: Number(id) });
       voiceHardStop();
       S.voiceCode = '';
       const lst = await authed('al_voice_list', {});
