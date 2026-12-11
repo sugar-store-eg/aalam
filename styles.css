@@ -341,3 +341,18 @@ button.item:active{transform:scale(.995)}
 .lvlbar i{display:block;height:100%;background:linear-gradient(90deg,#e8bd68,#f4e0b0);border-radius:4px;transition:width .5s}
 .certs{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
 .cert{font-size:11px;padding:5px 9px;border-radius:999px;border:1px solid rgba(232,189,104,.35);background:rgba(232,189,104,.08);color:#f0d79b}
+
+
+/* ---- first 3 minutes ---- */
+#intro{position:fixed;inset:0;z-index:80}
+.introwrap{position:absolute;inset:0;background:rgba(6,8,12,.92);backdrop-filter:blur(6px);display:flex;align-items:center;justify-content:center;padding:22px}
+.introcard{width:100%;max-width:380px;background:linear-gradient(180deg,rgba(232,189,104,.10),rgba(232,189,104,.02));border:1px solid rgba(232,189,104,.28);border-radius:22px;padding:26px 20px 20px;text-align:center}
+.introicon{font-size:40px;line-height:1}
+.introtitle{font-weight:800;font-size:22px;margin-top:12px}
+.introbody{font-size:14px;line-height:1.85;color:#cfd4dd;margin-top:10px}
+.introbody b{color:#f0d79b}
+.introdots{display:flex;gap:6px;justify-content:center;margin:18px 0 14px}
+.introdots i{width:7px;height:7px;border-radius:50%;background:rgba(255,255,255,.18)}
+.introdots i.on{background:#e8bd68;width:18px;border-radius:4px}
+.introcard .acts{display:flex;gap:8px}
+.introcard .acts .btn{flex:1}

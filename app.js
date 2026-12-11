@@ -109,6 +109,7 @@ async function doSignup(e) {
       p_job: f.job.value,
     });
     localStorage.setItem('aalam_token', res.token);
+    localStorage.removeItem('aalam_onb');
     S.token = res.token; S.me = res.me;
     location.hash = '#/map';
     toast('أهلاً بيك في عالم، ' + res.me.name);
@@ -1106,6 +1107,58 @@ function missionsHTML() {
   </div>`;
 }
 
+
+/* ---------------- أول ٣ دقايق ---------------- */
+const INTRO = [
+  { icon: '🌍', title: 'أهلاً في عالم', body: 'ده عالم صغير، وانت واحد من الناس اللي فيه.<br>عندك <b>١٠٠٠ ج.م</b> وشغل بسيط.<br>الصبح شغل، وبالليل قرارات.' },
+  { icon: '🗺️', title: 'دي خريطتك', body: 'دوس على أي مكان في الخريطة تروحه.<br><b>مشي ببلاش</b> بس بياخد وقت، أو <b>تاكسي بفلوس</b>.<br>في كل مكان ناس بتتكلم، وحاجات بتحصل.' },
+  { icon: '💼', title: 'تكسب إزاي', body: 'اشتغل في ميعادك، بيع في السوق (عمولة ٥٪ على البايع)، واعمل صفقات مع الناس.<br><b>كل قرار وراه تمن:</b> فلوس، صحتك، سمعتك… أو حبس.' },
+  { icon: '🌙', title: 'دلوقتي دورك', body: '٣ مهام مستنياك النهاردة،<br>وكل يوم <b>٩ بالليل</b> فيه حدث والناس كلها بتلعب.<br>اللي بيقرر بسرعة وبذكاء بياخد أكتر.' },
+];
+
+function showIntro(i = 0) {
+  const st = INTRO[i] || INTRO[0];
+  let el = document.getElementById('intro');
+  if (!el) {
+    el = document.createElement('div');
+    el.id = 'intro';
+    document.body.appendChild(el);
+  }
+  el.innerHTML = `<div class="introwrap">
+    <div class="introcard">
+      <div class="introicon">${st.icon}</div>
+      <div class="introtitle">${st.title}</div>
+      <div class="introbody">${st.body}</div>
+      <div class="introdots">${INTRO.map((_, k) => `<i class="${k === i ? 'on' : ''}"></i>`).join('')}</div>
+      <div class="acts">
+        ${i < INTRO.length - 1
+          ? `<button class="btn primary" data-intro="next">التالي</button>
+             <button class="btn ghost" data-intro="skip">تخطي</button>`
+          : `<button class="btn primary" data-intro="done">يلا بينا</button>`}
+      </div>
+    </div>
+  </div>`;
+  el.querySelectorAll('[data-intro]').forEach((b) => b.addEventListener('click', () => {
+    const a = b.dataset.intro;
+    if (a === 'next') showIntro(i + 1);
+    else endIntro();
+  }));
+}
+
+function endIntro() {
+  localStorage.setItem('aalam_onb', 'done');
+  const el = document.getElementById('intro');
+  if (el) el.remove();
+}
+
+function maybeIntro() {
+  if (!S.token || !S.me) return;
+  if (localStorage.getItem('aalam_onb') === 'done') return;
+  if (document.getElementById('intro')) return;
+  if (S.me.intro_seen) { localStorage.setItem('aalam_onb', 'done'); return; }
+  showIntro(0);
+}
+
 function viewEvent() {
   const e = S.event;
   if (!e) return `${header()}<div class="empty">مفيش حدث</div>${nav()}`;
@@ -1324,6 +1377,7 @@ async function render() {
       if (!S.me) { app().innerHTML = viewWelcome(); bind(); return; }
       app().innerHTML = viewMap(); bind();
       paintMap();
+      setTimeout(maybeIntro, 400);
       S.mapTimer = setInterval(refreshMap, 5000);
       S.paintTimer = setInterval(paintMap, 900);
       return;
