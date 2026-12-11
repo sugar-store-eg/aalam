@@ -516,7 +516,7 @@ const ICO_PATHS = {
   masjid: '<path d="M12 2.6c2.1 2.1 3.2 3.7 3.2 5.7S13.6 12 12 12 8.8 10.3 8.8 8.3 9.9 4.7 12 2.6Z"/><path d="M4 21v-6.4c0-1.5 1.1-2.6 2.6-2.6h10.8c1.5 0 2.6 1.1 2.6 2.6V21"/><path d="M4 21h16M9.5 21v-3.2a2.5 2.5 0 0 1 5 0V21"/>',
   church: '<path d="M12 2v5.5M9.5 4.8h5"/><path d="M12 7.5 6.2 11.8V21h11.6v-9.2L12 7.5Z"/><path d="M10.2 21v-3.6a1.8 1.8 0 0 1 3.6 0V21"/>',
   temple: '<circle cx="12" cy="12" r="7.2"/><path d="M12 4.8v14.4M4.8 12h14.4M7 7l10 10M17 7 7 17"/>',
-  book: '<path d="M4.2 5.2C4.2 4 5.2 3 6.4 3H11v18H6.4c-1.2 0-2.2-1-2.2-2.2V5.2Z"/><path d="M19.8 5.2C19.8 4 18.8 3 17.6 3H13v18h4.6c1.2 0 2.2-1 2.2-2.2V5.2Z"/>',
+  book: '<path d="M12 6.6C10.2 5.2 8 4.5 5.4 4.5v12.6c2.6 0 4.8.7 6.6 2.1 1.8-1.4 4-2.1 6.6-2.1V4.5c-2.6 0-4.8.7-6.6 2.1Z"/><path d="M12 6.6v12.6"/><path d="M8 8.6c1 0 2 .2 2.8.6M8 11.4c1 0 2 .2 2.8.6M16 8.6c-1 0-2 .2-2.8.6M16 11.4c-1 0-2 .2-2.8.6"/>',
   check: '<path d="m4.5 12.5 4.6 4.6L19.5 6.8"/>',
   flame: '<path d="M12 2.8s4.8 4.1 4.8 8.7a4.8 4.8 0 0 1-9.6 0c0-1.9 1-3.1 1-3.1s.9 1.9 1.9 1.9 1.9-1 1.9-2.9c0-1.4 0-4.6 0-4.6Z"/>',
   candle: '<path d="M12 2c1.4 1.9 1.9 2.9 1.9 3.9a1.9 1.9 0 1 1-3.8 0c0-1 .5-2 1.9-3.9Z"/><rect x="8.2" y="9.6" width="7.6" height="11.4" rx="1.6"/>',
@@ -639,14 +639,14 @@ function kuttabCard() {
   if (!k) return '';
   const rel = RELIGIOSITY[k.religiosity] || RELIGIOSITY.casual;
   return `<div class="card worship" style="margin-top:12px">
-    <div class="between"><div><div style="font-weight:800">${ic('book')} ${esc(k.study_name || 'حلقة علم')}</div>
+    <div class="between"><div><div style="font-weight:800">${ic('book', 18)} ${esc(k.study_name || 'حلقة علم')}</div>
       <div class="tiny muted" style="margin-top:3px">${k.faith ? faithIcon(k.faith.key) + ' ' + esc(k.faith.name) : 'اختار مسارك الأول'} · ${ic(rel.icon)} ${esc(rel.name)}</div></div>
       <span class="pill">${k.crowd} واحد جوه</span></div>
     <p class="tiny muted" style="margin:10px 0 0">حلقة كل يوم: تقعد، تسمع، وتحفظ. مش إجباري على حد، واللي يحضر بيكسب من نوع اللي عمله.</p>
     ${k.studied_today
       ? `<button class="btn ghost" style="margin-top:12px" disabled>${ic('check')} حضرت الحلقة النهارده — تعالى بكرة</button>`
       : k.faith
-        ? `<button class="btn primary" style="margin-top:12px" data-act="study">${ic('book')} احضر ${esc(k.study_name || 'الحلقة')} · سمعة +${(k.reward || {}).rep || 2}</button>`
+        ? `<button class="btn primary" style="margin-top:12px" data-act="study">${ic('book', 18)} احضر ${esc(k.study_name || 'الحلقة')} · سمعة +${(k.reward || {}).rep || 2}</button>`
         : `<button class="btn primary" style="margin-top:12px" data-act="faith-sheet">اختار مسارك الأول</button>`}
     ${k.streak ? `<div class="tiny gold" style="margin-top:8px">${ic('flame')} ${k.streak} يوم ورا يوم · حضرت ${k.total} حلقة</div>` : (k.total ? `<div class="tiny muted" style="margin-top:8px">حضرت ${k.total} حلقة قبل كده</div>` : '')}
   </div>`;
