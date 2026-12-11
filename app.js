@@ -1031,6 +1031,9 @@ async function act(name, el) {
       S.voiceList = lst; S.me = lst.me;
       toast('الغرفة اتقفلت');
       app().innerHTML = viewVoice(); bind();
+    } else if (name === 'voice-to-chat') {
+      await voiceLeave();
+      location.hash = '#/place/' + ((S.me && S.me.place) || 'cafe');
     } else if (name === 'voice-copy') {
       const code = S.voiceCode || ((S.voiceList && (S.voiceList.rooms || []).find((r) => r.is_host) || {}).code) || '';
       const link = location.origin + location.pathname + '?v=' + code + '#/voice';
@@ -1660,6 +1663,16 @@ async function voiceOffer(pid) {
   await authed('al_voice_send', { p_room: VOICE.room, p_to: pid, p_kind: 'offer', p_payload: JSON.stringify(offer) });
 }
 
+function voiceCheckPeers() {
+  if (!VOICE.room || !Object.keys(VOICE.peers).length) return;
+  const bad = Object.values(VOICE.peers).some((pc) => ['failed', 'disconnected'].includes(pc.connectionState));
+  if (bad && !VOICE.err) {
+    VOICE.err = 'الشبكة عندك (أو عند الطرف التاني) مش بتسمح بالاتصال المباشر — الصوت مش هيشتغل. استخدم الشات الكتابي في المكان.';
+    const box = document.getElementById('vbox');
+    if (box) box.innerHTML = voiceRoomHTML();
+  }
+}
+
 async function voicePollOnce() {
   if (!VOICE.room) return;
   const r = await authed('al_voice_poll', { p_room: VOICE.room, p_after: VOICE.after });
@@ -1692,6 +1705,7 @@ async function voicePollOnce() {
       }
     } catch (e) { VOICE.err = 'مشكلة في توصيل الصوت'; }
   }
+  if (VOICE.peers && Object.keys(VOICE.peers).length) voiceCheckPeers();
   if (location.hash.indexOf('#/voice') !== -1) {
     const box = document.getElementById('vbox');
     if (box) box.innerHTML = voiceRoomHTML();
@@ -1712,6 +1726,7 @@ async function voiceJoin(roomId, roomName) {
     }
     VOICE.status = 'on';
     VOICE.timer = setInterval(() => voicePollOnce().catch(() => { }), 1200);
+    setTimeout(voiceCheckPeers, 15000);
     await voicePollOnce();
   } catch (e) {
     VOICE.status = 'error';
@@ -1752,7 +1767,8 @@ function voiceRoomHTML() {
       <span class="vchip me">صوت ${VOICE.myNo} (انت)</span>
       ${others.map((m) => `<span class="vchip">صوت ${m.anon_no}</span>`).join('')}
     </div>
-    ${VOICE.err ? `<div class="tiny red" style="margin-top:8px">${esc(VOICE.err)}</div>` : ''}
+    ${VOICE.err ? `<div class="verr"><div class="tiny red">${esc(VOICE.err)}</div>
+      <button class="btn ghost sm" data-act="voice-to-chat" style="margin-top:8px">افتح الشات الكتابي</button></div>` : ''}
     <div class="tiny muted" style="margin-top:10px">شكل صوتك</div>
     <div class="segs" style="margin-top:6px">
       ${Object.entries(VOICE_PRESETS).map(([k, v]) => `<button class="seg${VOICE.preset === k ? ' on' : ''}" data-act="voice-preset" data-key="${k}">${v.label}</button>`).join('')}
