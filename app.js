@@ -344,7 +344,7 @@ function mapSVG(opts) {
     </g>`;
   }).join('');
 
-  return `<svg viewBox="0 0 100 152" role="img" aria-label="خريطة عالم">
+  return `<svg viewBox="0 0 100 152" ${preview ? 'preserveAspectRatio="xMidYMid slice"' : ''} role="img" aria-label="خريطة عالم">
     <defs>
       <linearGradient id="ground" x1="0" y1="0" x2="0" y2="1">
         <stop offset="0" stop-color="#0a1017"/><stop offset="1" stop-color="#070b10"/>
