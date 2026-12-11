@@ -33,6 +33,7 @@ const S = {
   worship: null,
   wacts: [],
   kuttab: null,
+  clothes: null,
   voiceList: null,
   away: null,
   home: null,
@@ -268,7 +269,7 @@ function river() {
 }
 
 /* مبنى المكان */
-const MAP_GLYPH = { masjid: '☪', church: '✝', temple: '☸', kuttab: '✎', hospital: '+', police: '★', bank: '▤', home: '⌂', market: '▦', cafe: '☕', gym: '≡', airport: '✈', bar: '▽', tech: '▣' };
+const MAP_GLYPH = { masjid: '☪', church: '✝', temple: '☸', kuttab: '✎', hospital: '+', police: '★', bank: '▤', home: '⌂', market: '▦', cafe: '☕', gym: '≡', airport: '✈', bar: '▽', tech: '▣', clothes: '✂' };
 function placeArt(p) {
   const acc = PLACE_ACCENT[p.key] || '#8fa0b3';
   const x = Number(p.x), y = Number(p.y);
@@ -557,6 +558,7 @@ const ICO_PATHS = {
   plane: '<path d="M10.4 3.6 13 11l7 2.6v2l-7-1.4-1.2 4 2.2 1.6v1.4L12 20.4l-2 1.4v-1.4l2.2-1.6-1.2-4-7 1.4v-2L11 11.6l.4-8Z"/>',
   glass: '<path d="M5.4 4.6h13.2L12 13.4 5.4 4.6Z"/><path d="M12 13.4V19M8.6 19h6.8"/>',
   laptop: '<rect x="5" y="5.6" width="14" height="9.4" rx="1.6"/><path d="M3.4 18.4h17.2"/>',
+  shirt: '<path d="M8.6 4.2 12 6.2l3.4-2 4.4 2.6-2 4.2-2-.8V20H7.6V10.2l-2 .8-2-4.2 5-2.6Z"/>',
   crown: '<path d="M4 17.4 5.4 7l4.4 4L12 5.6l2.2 5.4L18.6 7 20 17.4H4Z"/>',
 };
 function ic(name, size) {
@@ -568,7 +570,7 @@ function ic(name, size) {
 const FAITH_ICON = { muslim: 'masjid', christian: 'church', eastern: 'temple', other: 'candle', atheist: 'compass' };
 function faithIcon(key, size) { return ic(FAITH_ICON[key] || 'candle', size || 16); }
 function placeIcon(p, size) {
-  const m = { masjid: 'masjid', church: 'church', temple: 'temple', kuttab: 'book', home: 'house', market: 'shop', bank: 'bank', cafe: 'cup', gym: 'gym', police: 'shield', airport: 'plane', bar: 'glass', tech: 'laptop', hospital: 'hospital' };
+  const m = { masjid: 'masjid', church: 'church', temple: 'temple', kuttab: 'book', home: 'house', market: 'shop', bank: 'bank', cafe: 'cup', gym: 'gym', police: 'shield', airport: 'plane', bar: 'glass', tech: 'laptop', hospital: 'hospital', clothes: 'shirt' };
   return ic(m[p.key] || 'pin', size || 20);
 }
 
@@ -601,6 +603,32 @@ function swapEmojiIcons(root) {
     if (n.parentNode) n.parentNode.replaceChild(span, n);
   });
 }
+async function loadClothes() {
+  try { const r = await authed('al_clothes_state', {}); S.clothes = r; S.me = r.me || S.me; }
+  catch (e) { S.clothes = null; }
+}
+
+function clothesCard() {
+  const c = S.clothes;
+  if (!c) return '';
+  const items = c.items || [];
+  return `<div class="card" style="margin-top:12px">
+    <div class="between"><div><div style="font-weight:800">${ic('shirt')} محل الهدوم</div>
+      <div class="tiny muted" style="margin-top:3px">هدوم بتصرف عليها من ${esc(CUR.symbol)} — واللي بتشتريه بيفضل معاك</div></div>
+      <span class="pill">${c.owned || 0} حاجة</span></div>
+    <div class="wlist" style="margin-top:12px">
+      ${items.map((i) => `<div class="wrow">
+        <span>${i.owned ? ic('check') : ic('shirt')}</span>
+        <b>${esc(i.name)}</b>
+        <i>${money(i.price)}</i>
+        ${i.owned
+          ? `<span class="tiny ok">عندك</span>`
+          : `<button class="btn sm ${Number(S.me.balance) >= Number(i.price) ? 'primary' : 'ghost'}" data-act="clothes-buy" data-item="${esc(i.key)}">اشتري</button>`}
+      </div>`).join('')}
+    </div>
+  </div>`;
+}
+
 function emptyHere(key) {
   const w = S.worship;
   const nx = w && w.next;
@@ -1160,6 +1188,7 @@ function viewPlace(key) {
 
   ${isWorshipPlace(key) ? worshipPlaceCard(key) : ''}
   ${key === 'kuttab' ? kuttabCard() : ''}
+  ${key === 'clothes' ? clothesCard() : ''}
   ${ambientPeople(key)}
 
   <div class="sec-title"><h2>الناس هنا</h2><span class="more">${here.length ? here.length + ' واحد' : ''}</span></div>
@@ -1305,6 +1334,11 @@ async function act(name, el) {
       const r = await authed('al_worship_act_do', { p_key: el.dataset.key, p_choice: Number(el.dataset.idx) });
       S.wacts = r.acts || []; S.me = r.me || S.me;
       toast(r.note || 'خلصت');
+      rerender();
+    } else if (name === 'clothes-buy') {
+      const r = await authed('al_clothes_buy', { p_item: el.dataset.item });
+      S.clothes = r; S.me = r.me || S.me;
+      toast('اشتريت ' + r.bought + ' بـ' + money(r.paid));
       rerender();
     } else if (name === 'study') {
       const r = await authed('al_study', {});
@@ -2712,6 +2746,7 @@ async function render() {
       try { await loadWorship(); } catch (e) { }
       if (isWorshipPlace(parts[1])) { try { await loadWActs(); } catch (e) { } }
       if (parts[1] === 'kuttab') { try { await loadKuttab(); } catch (e) { } }
+      if (parts[1] === 'clothes') { try { await loadCurrency(); await loadClothes(); } catch (e) { } }
       app().innerHTML = viewPlace(parts[1]); bind(); paintVnote();
       S.chatTimer = setInterval(async () => {
         try {
