@@ -2158,6 +2158,7 @@ async function sheetDM(id) {
       <input name="body" placeholder="اكتب رسالة…" maxlength="400" autocomplete="off">
       <button class="btn sm primary" type="submit">ابعت</button>
     </form>`);
+  paintVnote();
   const f = document.querySelector('#f-dm');
   f.addEventListener('submit', async (e) => {
     e.preventDefault();
@@ -2374,7 +2375,7 @@ async function render() {
       await loadMe();
       await loadChat();
       if (parts[1] === 'police') await loadCrimes();
-      app().innerHTML = viewPlace(parts[1]); bind();
+      app().innerHTML = viewPlace(parts[1]); bind(); paintVnote();
       S.chatTimer = setInterval(async () => {
         try {
           const r = await authed('al_chat_list', {});
