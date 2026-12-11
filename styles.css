@@ -432,3 +432,16 @@ button.item:active{transform:scale(.995)}
 .chat-row:has(.vnote){display:block}
 .chat-row .vnote{margin-top:4px}
 .vnote audio{width:100%;max-width:240px}
+
+
+/* ---- بند العبادات ---- */
+.card.worship{border-color:#2b3a4a}
+.card.worship.open{border-color:#3f7d5c;box-shadow:0 0 0 1px #3f7d5c33 inset}
+.wlist{display:flex;flex-direction:column;gap:6px;margin-top:8px}
+.wrow{display:flex;align-items:center;gap:8px;font-size:13px;padding:7px 10px;border-radius:9px;background:var(--panel3)}
+.wrow b{font-weight:600}
+.wrow i{margin-inline-start:auto;font-style:normal;font-size:12px;opacity:.7}
+.wrow.on{background:#1d3a2c}
+.wact{margin-top:10px;padding:10px;border-radius:11px;background:var(--panel3)}
+.wact .acts{margin-top:8px;display:flex;flex-wrap:wrap;gap:6px}
+.tiny.ok{color:var(--green)}

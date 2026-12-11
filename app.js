@@ -30,6 +30,9 @@ const S = {
   event: null,
   eventRows: [],
   story: null,
+  worship: null,
+  wacts: [],
+  kuttab: null,
   voiceList: null,
   away: null,
   home: null,
@@ -179,10 +182,12 @@ function nav() {
 const PLACE_SHORT = {
   home: 'البيت', market: 'السوق', bank: 'البنك', cafe: 'القهوة', gym: 'الجيم',
   hospital: 'المستشفى', police: 'قسم الشرطة', airport: 'المطار', bar: 'البار',
+  masjid: 'الجامع', church: 'الكنيسة', temple: 'المعبد', kuttab: 'دار التحفيظ',
 };
 const PLACE_ACCENT = {
   home: '#e6b95f', market: '#6fd3a3', bank: '#7fb2ea', cafe: '#d9a06a',
   gym: '#a98ce0', hospital: '#ef8484', police: '#6fa8dc', airport: '#8fb6c9', bar: '#d38fc9',
+  masjid: '#6fd3a3', church: '#d9b06a', temple: '#b48ce0', kuttab: '#7fb2ea',
 };
 const BUILD_COLORS = ['#0d151d', '#0f1820', '#0b131a', '#111a23'];
 
@@ -414,6 +419,154 @@ function paintMap() {
 }
 
 /* ---------------- views ---------------- */
+
+/* ---------------- بند العبادات ---------------- */
+const WORSHIP_KEYS = ['masjid', 'church', 'temple'];
+function isWorshipPlace(k) { return WORSHIP_KEYS.indexOf(k) >= 0; }
+
+async function loadWorship() {
+  try { const r = await authed('al_worship_state', {}); S.me = r.me || S.me; S.worship = r; }
+  catch (e) { S.worship = null; }
+}
+async function loadWActs() {
+  try { const r = await authed('al_worship_acts_state', {}); S.wacts = r.acts || []; }
+  catch (e) { S.wacts = []; }
+}
+async function loadKuttab() {
+  try { const r = await authed('al_kuttab_state', {}); S.kuttab = r; S.me = r.me || S.me; }
+  catch (e) { S.kuttab = null; }
+}
+async function settleDeeds() {
+  try {
+    const r = await authed('al_deeds_settle', {});
+    const ev = r.events || [];
+    if (ev.length) {
+      S.me = r.me || S.me;
+      const e0 = ev[0];
+      toast(e0.title + (e0.money ? ' · ' + (e0.money > 0 ? '+' : '') + fmt(Math.round(e0.money)) + ' ج.م' : ''));
+    }
+  } catch (e) { }
+}
+
+const RELIGIOSITY = {
+  devout: { name: 'ملتزم', emoji: '🕯️', hint: 'بيحاول يداوم — ومكافأته أكبر' },
+  casual: { name: 'عادي', emoji: '🌤️', hint: 'بين بين — يعمل لما يقدر' },
+  far: { name: 'بعيد عن الحكاية', emoji: '🍃', hint: 'مش مهتم — ومحدش بيجبره' },
+};
+
+function faithCardHTML() {
+  const w = S.worship;
+  const f = w && w.faith;
+  const rel = RELIGIOSITY[(w && w.religiosity) || 'casual'] || RELIGIOSITY.casual;
+  return `<div class="card" style="margin-top:12px">
+    <div class="between"><div><div style="font-weight:800">${f ? f.emoji + ' ' + esc(f.name) : '🕯️ مسارك'}</div>
+      <div class="tiny muted" style="margin-top:3px">${f ? esc(f.blurb) : 'اختار مسارك — كل مسار له مكانه وأوقاته وحكاياته'}</div></div>
+      <button class="btn sm ghost" data-act="faith-sheet">${f ? 'تغيير' : 'اختار'}</button></div>
+    <div class="divider"></div>
+    <div class="between"><span class="muted small">درجة الالتزام</span><b>${rel.emoji} ${esc(rel.name)}</b></div>
+    <div class="tiny muted" style="margin-top:4px">${esc(rel.hint)} — ومفيش عقاب لو مبصليتش.</div>
+    <div class="acts" style="margin-top:10px">
+      ${Object.keys(RELIGIOSITY).map((k) => `<button class="btn sm ${((w && w.religiosity) || 'casual') === k ? 'primary' : 'ghost'}" data-act="set-rel" data-rel="${k}">${RELIGIOSITY[k].emoji} ${RELIGIOSITY[k].name}</button>`).join('')}
+    </div>
+    ${f && w.next ? `<div class="divider"></div><div class="between"><span class="muted small">الجاي</span><b>${esc(w.next.name)} · ${esc(w.next.at)}</b></div>` : ''}
+    ${w && w.streak ? `<div class="between" style="margin-top:6px"><span class="muted small">مواظبة</span><b class="gold">${w.streak} يوم ورا يوم</b></div>` : ''}
+    ${f && w.total ? `<div class="between" style="margin-top:6px"><span class="muted small">حضرت قبل كده</span><b>${w.total} مرة</b></div>` : ''}
+  </div>`;
+}
+
+function worshipStrip() {
+  const w = S.worship;
+  if (!w) return '';
+  if (!w.faith) {
+    return `<div class="card barentry" data-act="faith-sheet">
+      <div class="between"><div><div style="font-weight:800">🕯️ بند العبادات</div>
+        <div class="tiny muted" style="margin-top:3px">اختار مسارك: جامع، كنيسة، معبد، أو مسار لوحدك — مفيش إجبار</div></div>
+        <span class="btn sm ghost">اختار</span></div></div>`;
+  }
+  const nx = w.next;
+  const pl = (w.places || []).find((x) => x.key === w.faith.place_key);
+  const openNow = nx && nx.open;
+  return `<div class="card worship${openNow ? ' open' : ''}">
+    <div class="between">
+      <div><div style="font-weight:800">${w.faith.emoji} ${esc(w.faith.name)} · ${esc((RELIGIOSITY[w.religiosity] || RELIGIOSITY.casual).name)}</div>
+        <div class="tiny muted" style="margin-top:3px">${nx ? (openNow ? 'دلوقتي وقت ' + esc(nx.name) : 'الجاي ' + esc(nx.name) + ' · ' + esc(nx.at) + ' · باقي ' + fmt(nx.in_min) + ' دقيقة') : ''}</div></div>
+      ${pl ? `<button class="btn sm ${openNow ? 'primary' : 'ghost'}" data-act="worship-go" data-place="${esc(pl.key)}">${esc(pl.name)} · ${pl.crowd}</button>` : ''}
+    </div>
+    ${w.streak ? `<div class="tiny gold" style="margin-top:8px">🔥 مواظب ${w.streak} يوم ورا يوم</div>` : ''}
+  </div>`;
+}
+
+function worshipPlaceCard(key) {
+  const w = S.worship;
+  if (!w) return '';
+  const f = w.faith;
+  const here = f && f.place_key === key;
+  const nx = w.next;
+  const canPray = w.can_pray && here;
+  const today = w.today || [];
+  const acts = S.wacts || [];
+  const crowd = ((w.places || []).find((x) => x.key === key) || {}).crowd || 0;
+  return `<div class="card worship" style="margin-top:12px">
+    <div class="between"><div><div style="font-weight:800">${f ? f.emoji + ' ' + esc(f.name) : 'العبادات'}</div>
+      <div class="tiny muted" style="margin-top:3px">${nx ? (nx.open ? 'دلوقتي وقت ' + esc(nx.name) : 'الجاي ' + esc(nx.name) + ' · ' + esc(nx.at) + ' · باقي ' + fmt(nx.in_min) + ' دقيقة') : ''}</div></div>
+      <span class="pill">${crowd} واحد جوه</span></div>
+    ${!f ? `<p class="small muted" style="margin:10px 0 0">اختار مسارك الأول عشان تعرف مكانك وأوقاتك — ومحدش بيجبرك على حاجة.</p>
+      <button class="btn primary" style="margin-top:10px" data-act="faith-sheet">اختار مسارك</button>` : ''}
+    ${f && !here ? `<p class="tiny muted" style="margin:10px 0 0">انت من مسار «${esc(f.name)}» — مكانك ${esc(f.place_name || 'أي مكان هادي')}.</p>
+      ${f.place_key ? `<button class="btn ghost" style="margin-top:10px" data-act="worship-go" data-place="${esc(f.place_key)}">روح ${esc(f.place_name || '')}</button>` : ''}` : ''}
+    ${f && here ? `<div class="divider"></div>
+      <div class="wlist">${today.map((t) => `<div class="wrow${t.open ? ' on' : ''}">
+        <span>${t.done ? '✅' : t.open ? '🟢' : '⚪'}</span><b>${esc(t.name)}</b><i>${esc(t.at)}</i></div>`).join('')}</div>
+      ${canPray ? `<button class="btn primary" style="margin-top:12px" data-act="pray">🤲 احضر ${esc(nx.name)}</button>`
+        : `<button class="btn ghost" style="margin-top:12px" disabled>${nx ? 'مفيش وقت دلوقتي — الجاي ' + esc(nx.at) : 'مفيش أوقات'}</button>`}
+      ${w.streak ? `<div class="tiny gold" style="margin-top:8px">🔥 مواظب ${w.streak} يوم ورا يوم · حضرت ${w.total} مرة</div>` : ''}` : ''}
+    ${acts.length ? `<div class="divider"></div>
+      <div class="between"><b style="font-size:14px">مواقف النهارده</b><span class="tiny muted">في المكان ده</span></div>
+      ${acts.map((a) => `<div class="wact">
+        <div style="font-weight:700">${esc(a.title)}</div>
+        <div class="tiny muted" style="margin-top:4px">${esc(a.body)}</div>
+        ${a.picked !== null && a.picked !== undefined
+          ? `<div class="tiny ok" style="margin-top:8px">✅ ${esc((a.outcome && a.outcome.note) || 'خلصت')}</div>`
+          : `<div class="acts">${(a.options || []).map((o, i) => `<button class="btn sm ghost" data-act="wact" data-key="${esc(a.key)}" data-idx="${i}">${esc(o)}</button>`).join('')}</div>`}
+      </div>`).join('')}` : ''}
+  </div>`;
+}
+
+function kuttabCard() {
+  const k = S.kuttab;
+  if (!k) return '';
+  const rel = RELIGIOSITY[k.religiosity] || RELIGIOSITY.casual;
+  return `<div class="card worship" style="margin-top:12px">
+    <div class="between"><div><div style="font-weight:800">📖 ${esc(k.study_name || 'حلقة علم')}</div>
+      <div class="tiny muted" style="margin-top:3px">${k.faith ? esc(k.faith.emoji + ' ' + k.faith.name) : 'اختار مسارك الأول'} · ${rel.emoji} ${esc(rel.name)}</div></div>
+      <span class="pill">${k.crowd} واحد جوه</span></div>
+    <p class="tiny muted" style="margin:10px 0 0">حلقة كل يوم: تقعد، تسمع، وتحفظ. مش إجباري على حد، واللي يحضر بيكسب من نوع اللي عمله.</p>
+    ${k.studied_today
+      ? `<button class="btn ghost" style="margin-top:12px" disabled>✅ حضرت الحلقة النهارده — تعالى بكرة</button>`
+      : k.faith
+        ? `<button class="btn primary" style="margin-top:12px" data-act="study">📖 احضر ${esc(k.study_name || 'الحلقة')} · سمعة +${(k.reward || {}).rep || 2}</button>`
+        : `<button class="btn primary" style="margin-top:12px" data-act="faith-sheet">اختار مسارك الأول</button>`}
+    ${k.streak ? `<div class="tiny gold" style="margin-top:8px">🔥 ${k.streak} يوم ورا يوم · حضرت ${k.total} حلقة</div>` : (k.total ? `<div class="tiny muted" style="margin-top:8px">حضرت ${k.total} حلقة قبل كده</div>` : '')}
+  </div>`;
+}
+
+function sheetFaith() {
+  const w = S.worship;
+  const list = (w && w.faiths) || [];
+  openSheet(`<h3>مسارك في العبادات</h3>
+    <p class="small muted">كل مسار له مكانه وأوقاته وحكاياته. مفيش مسار أحسن من التاني، ومحدش بيجبرك على حاجة — وتقدر تغيّره في أي وقت.</p>
+    <div class="acts">${list.map((f) => `<button class="btn ${w && w.faith && w.faith.key === f.key ? 'primary' : 'ghost'}" data-act="set-faith" data-faith="${esc(f.key)}">${f.emoji} ${esc(f.name)}</button>`).join('')}</div>
+    <button class="btn" data-close="1">تمام</button>`);
+}
+
+function rerender() {
+  const hash = location.hash || '#/map';
+  const parts = hash.replace(/^#\//, '').split('/');
+  if (parts[0] === 'place' && parts[1]) { app().innerHTML = viewPlace(parts[1]); bind(); paintVnote(); }
+  else if (parts[0] === 'me') { app().innerHTML = viewMe(); bind(); }
+  else { app().innerHTML = viewMap(); bind(); paintMap(); }
+}
+
 function viewWelcome() {
   const preview = S.places.length
     ? `<div class="hero-map">${mapSVG({ preview: true })}</div>`
@@ -506,6 +659,7 @@ function viewMap() {
   ${(S.home && (S.home.late || S.home.homeless)) ? homeCard() : ''}
   ${awayCard()}
   ${viewStoryCards()}
+  ${worshipStrip()}
   ${VOICE_LIVE ? `<div class="card voiceentry" data-act="voice-open">
     <div class="between"><div><div style="font-weight:800">🎙️ غرف الصوت</div>
       <div class="tiny muted" style="margin-top:3px">اتكلم مع الناس بصوت متغيّر</div></div>
@@ -670,6 +824,8 @@ function viewMe() {
   </div>
 
   ${homeCard()}
+
+  ${faithCardHTML()}
 
   <div class="sec-title"><h2>الشغل</h2><span class="more">شغلك من ${hourLabel(me.shift_start)} لـ ${hourLabel(me.shift_end)}</span></div>
   <div class="card">
@@ -878,6 +1034,9 @@ function viewPlace(key) {
     </div>`).join('') : `<div class="empty"><span class="em">🛡️</span>مفيش بلاغات — البلد هادية</div>`}
   </div>` : ''}
 
+  ${isWorshipPlace(key) ? worshipPlaceCard(key) : ''}
+  ${key === 'kuttab' ? kuttabCard() : ''}
+
   <div class="sec-title"><h2>الناس هنا</h2><span class="more">${here.length ? here.length + ' واحد' : ''}</span></div>
   <div class="list">
     ${here.length ? here.map((x) => `<div class="item" data-player="${x.id}">
@@ -995,7 +1154,41 @@ function sheetBuy(id) {
 async function act(name, el) {
   const id = el.dataset.id, place = el.dataset.place, mode = el.dataset.mode, player = el.dataset.player;
   try {
-    if (name === 'mission-claim') {
+    if (name === 'faith-sheet') {
+      await loadWorship();
+      sheetFaith();
+    } else if (name === 'set-faith') {
+      const r = await authed('al_set_faith', { p_faith: el.dataset.faith });
+      S.worship = r; S.me = r.me || S.me;
+      closeSheet();
+      toast('مسارك: ' + (r.faith ? r.faith.name : ''));
+      await loadWorship(); await loadWActs(); await loadKuttab();
+      rerender();
+    } else if (name === 'set-rel') {
+      const r = await authed('al_set_religiosity', { p_level: el.dataset.rel });
+      S.worship = r; S.me = r.me || S.me;
+      await loadKuttab();
+      toast('درجة الالتزام: ' + ((RELIGIOSITY[el.dataset.rel] || {}).name || ''));
+      rerender();
+    } else if (name === 'pray') {
+      const r = await authed('al_pray', {});
+      S.worship = r; S.me = r.me || S.me;
+      toast(r.done_msg || 'خلصت');
+      await loadWActs();
+      rerender();
+    } else if (name === 'wact') {
+      const r = await authed('al_worship_act_do', { p_key: el.dataset.key, p_choice: Number(el.dataset.idx) });
+      S.wacts = r.acts || []; S.me = r.me || S.me;
+      toast(r.note || 'خلصت');
+      rerender();
+    } else if (name === 'study') {
+      const r = await authed('al_study', {});
+      S.kuttab = r; S.me = r.me || S.me;
+      toast(r.msg || 'خلصت الحلقة');
+      rerender();
+    } else if (name === 'worship-go') {
+      sheetPlace(el.dataset.place);
+    } else if (name === 'mission-claim') {
       const r = await authed('al_mission_claim', { p_kind: el.dataset.kind });
       S.me = r.me;
       toast('خدت ' + fmt(r.reward) + ' ج.م على المهمة ✅');
@@ -2295,6 +2488,8 @@ async function render() {
       try { await loadStory(); } catch (e) { }
       try { await loadAway(); } catch (e) { }
       try { await loadHome(); } catch (e) { }
+      try { await loadWorship(); } catch (e) { }
+      try { await settleDeeds(); } catch (e) { }
       if (!S.me) { app().innerHTML = viewWelcome(); bind(); return; }
       app().innerHTML = viewMap(); bind();
       paintMap();
@@ -2323,6 +2518,7 @@ async function render() {
     if (page === 'me') {
       await loadMe();
       try { await loadHome(); } catch (e) { }
+      try { await loadWorship(); } catch (e) { }
       app().innerHTML = viewMe(); bind();
       S.meTimer = setInterval(async () => {
         try {
@@ -2385,6 +2581,9 @@ async function render() {
       await loadMe();
       await loadChat();
       if (parts[1] === 'police') await loadCrimes();
+      try { await loadWorship(); } catch (e) { }
+      if (isWorshipPlace(parts[1])) { try { await loadWActs(); } catch (e) { } }
+      if (parts[1] === 'kuttab') { try { await loadKuttab(); } catch (e) { } }
       app().innerHTML = viewPlace(parts[1]); bind(); paintVnote();
       S.chatTimer = setInterval(async () => {
         try {
