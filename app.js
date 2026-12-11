@@ -28,6 +28,10 @@ const S = {
   board: { kind: 'rich', rows: [] },
   event: null,
   eventRows: [],
+  missions: [],
+  mclaim: 0,
+  streak: 0,
+  missAt: 0,
 };
 
 /* ---------------- helpers ---------------- */
@@ -492,6 +496,7 @@ function viewMap() {
   return `${header()}
   <div class="nowbar" id="nowbar"></div>
   ${eventCard()}
+  ${missionsHTML()}
   <div class="mapwrap"><div id="mapbox">${mapSVG()}</div>
     <div class="map-hint"><span>دوس على مكان تروحه</span><span id="pcount">${S.players.length + 1} في العالم</span></div>
   </div>
@@ -901,7 +906,13 @@ function sheetBuy(id) {
 async function act(name, el) {
   const id = el.dataset.id, place = el.dataset.place, mode = el.dataset.mode, player = el.dataset.player;
   try {
-    if (name === 'event-open') {
+    if (name === 'mission-claim') {
+      const r = await authed('al_mission_claim', { p_kind: el.dataset.kind });
+      S.me = r.me;
+      toast('خدت ' + fmt(r.reward) + ' ج.م على المهمة ✅');
+      await loadMissions();
+      app().innerHTML = viewMap(); bind(); paintMap();
+    } else if (name === 'event-open') {
       location.hash = '#/event';
     } else if (name === 'event-choose') {
       const r = await authed('al_event_choose', { p_choice: Number(el.dataset.idx) });
@@ -1053,6 +1064,38 @@ function eventCard() {
   </div>`;
 }
 
+async function loadMissions() {
+  const r = await authed('al_missions', {});
+  S.me = r.me;
+  S.missions = r.missions || [];
+  S.mclaim = Number(r.claimed_today || 0);
+  S.streak = Number(r.streak || 0);
+  S.missAt = Date.now();
+}
+
+function missionsHTML() {
+  const ms = S.missions || [];
+  if (!ms.length) return '';
+  const allDone = ms.every((m) => m.claimed);
+  return `<div class="card miss" id="missbox">
+    <div class="between"><b style="font-size:15px">مهام النهاردة</b>
+      <span class="tiny ${allDone ? 'gold' : 'muted'}">${S.mclaim}/3 ${allDone ? '· خلصتهم كلهم 🎯' : ''}</span></div>
+    ${ms.map((m) => `<div class="mrow">
+      <div class="grow">
+        <div class="mtitle">${esc(m.title)}</div>
+        <div class="tiny muted">${esc(m.blurb)}</div>
+        <div class="mbar"><i style="width:${Math.min(100, Math.round((m.progress / m.target) * 100))}%"></i></div>
+      </div>
+      <div class="mend">
+        ${m.claimed ? '<span class="pill t-ok">اتاخدت</span>'
+          : m.done ? `<button class="btn sm primary" data-act="mission-claim" data-kind="${esc(m.kind)}">خد ${fmt(m.reward)}</button>`
+          : `<span class="tiny muted">${m.progress}/${m.target}</span>`}
+      </div>
+    </div>`).join('')}
+    <div class="tiny muted" style="margin-top:8px">كل مهمة بتاخد جزء من صحتك — واللي بيسيب مهامه بيرجع لورا في السمعة.</div>
+  </div>`;
+}
+
 function viewEvent() {
   const e = S.event;
   if (!e) return `${header()}<div class="empty">مفيش حدث</div>${nav()}`;
@@ -1187,6 +1230,19 @@ async function refreshMap() {
     S.players = r.players || [];
     if (Number(r.invites_pending || 0) > S.invites) toast('وصلتك دعوة جديدة ✉️');
     S.invites = Number(r.invites_pending || 0);
+    if (Date.now() - (S.missAt || 0) > 20000) {
+      try {
+        await loadMissions();
+        const mb = document.getElementById('missbox');
+        if (mb && (location.hash === '#/map' || location.hash === '' || location.hash === '#/')) {
+          const holder = mb.parentElement;
+          const tmp = document.createElement('div');
+          tmp.innerHTML = missionsHTML();
+          if (tmp.firstElementChild) holder.replaceChild(tmp.firstElementChild, mb);
+          bind();
+        }
+      } catch (e) { }
+    }
     if (location.hash === '#/map' || location.hash === '' || location.hash === '#/') {
       paintMap();
       const cnt = document.getElementById('pcount');
@@ -1254,6 +1310,7 @@ async function render() {
     if (page === 'map') {
       await refreshMap();
       try { await loadEvent(); } catch (e) { }
+      try { await loadMissions(); } catch (e) { }
       if (!S.me) { app().innerHTML = viewWelcome(); bind(); return; }
       app().innerHTML = viewMap(); bind();
       paintMap();
