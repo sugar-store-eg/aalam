@@ -535,10 +535,7 @@ function worshipStrip() {
 function ambientPeople(key) {
   if (!isWorshipPlace(key) && key !== 'kuttab') return '';
   const w = S.worship;
-  const real = (S.npcs || []).filter((n) => n.place === key && !n.moving_to).length;
-  const crowd = real || (key === 'kuttab'
-    ? ((S.kuttab && S.kuttab.crowd) || 0)
-    : (((w && w.places) || []).find((x) => x.key === key) || {}).crowd || 0);
+  const crowd = (S.npcs || []).filter((n) => n.place === key && !n.moving_to).length;
   if (!crowd) return '';
   const seed = key.length * 7 + crowd;
   const n = Math.min(8, crowd);
@@ -682,7 +679,7 @@ function worshipPlaceCard(key) {
   return `<div class="card worship" style="margin-top:12px">
     <div class="between"><div><div style="font-weight:800">${f ? faithIcon(f.key) + ' ' + esc(f.name) : 'العبادات'}${w.preview ? ' · معاينة ' + esc(w.day) : ''}</div>
       <div class="tiny muted" style="margin-top:3px">${nx ? (nx.open ? 'دلوقتي وقت ' + esc(nx.name) : 'الجاي ' + esc(nx.name) + ' · ' + esc(nx.at) + ' · باقي ' + fmt(nx.in_min) + ' دقيقة') : ''}</div></div>
-      <span class="pill">${crowd} واحد جوه</span></div>
+      <span class="pill">${crowd} جوه دلوقتي</span></div>
     ${!f ? `<p class="small muted" style="margin:10px 0 0">اختار مسارك الأول عشان تعرف مكانك وأوقاتك — ومحدش بيجبرك على حاجة.</p>
       <button class="btn primary" style="margin-top:10px" data-act="faith-sheet">اختار مسارك</button>` : ''}
     ${f && !here ? `<p class="tiny muted" style="margin:10px 0 0">انت من مسار «${esc(f.name)}» — مكانك ${esc(f.place_name || 'أي مكان هادي')}.</p>
