@@ -263,6 +263,7 @@ function river() {
 }
 
 /* مبنى المكان */
+const MAP_GLYPH = { masjid: '☪', church: '✝', temple: '☸', kuttab: '✎' };
 function placeArt(p) {
   const acc = PLACE_ACCENT[p.key] || '#8fa0b3';
   const x = Number(p.x), y = Number(p.y);
@@ -272,7 +273,7 @@ function placeArt(p) {
     <circle cx="${x}" cy="${y - 1}" r="9.5" fill="${acc}" opacity=".07"/>
     <rect x="${x - 5.2}" y="${y - 4.8}" width="10.4" height="9" rx="2.2" fill="#0b131b" stroke="${acc}" stroke-width=".55"/>
     <path d="M${x - 5.9} ${y - 4.8} L${x} ${y - 7.9} L${x + 5.9} ${y - 4.8} Z" fill="${acc}" opacity=".28" stroke="${acc}" stroke-width=".4"/>
-    <text x="${x}" y="${y + 1.4}" text-anchor="middle" font-size="4.9">${p.icon}</text>
+    <text x="${x}" y="${y + 1.4}" text-anchor="middle" font-size="4.9" fill="${acc}">${MAP_GLYPH[p.key] || p.icon}</text>
     <rect x="${x - 8.6}" y="${y + 5.4}" width="17.2" height="4.2" rx="2.1" fill="#0b1219" stroke="#233240" stroke-width=".35" opacity=".92"/>
     <text x="${x}" y="${y + 8.4}" text-anchor="middle" font-size="2.7" fill="#c6d5e4" font-weight="600" font-family="inherit">${esc(p.name)}</text>
     ${p.count ? `<g><circle cx="${x + 7.4}" cy="${y - 6.6}" r="2.6" fill="${acc}"/><text x="${x + 7.4}" y="${y - 5.6}" text-anchor="middle" font-size="2.7" font-weight="700" fill="#0b1219" font-family="inherit">${p.count}</text></g>` : ''}
