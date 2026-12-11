@@ -889,6 +889,7 @@ function viewPlace(key) {
   <div class="sec-title"><h2>كلام المكان</h2><span class="more">اللي هنا بس يسمع</span></div>
   <div class="card">
     <div id="chatbox" class="chatbox">${chatHTML()}</div>
+    <div id="vnote-bar" class="vnotebar"></div>
     <form id="f-chat" class="chatform">
       <input name="body" placeholder="اتكلم مع اللي في المكان…" maxlength="240" autocomplete="off">
       <button class="btn sm primary" type="submit">ابعت</button>
@@ -1014,6 +1015,28 @@ async function act(name, el) {
       toast('دخلت ' + r.title + ' — نتيجتك ' + Math.round(r.score));
       await loadEvent();
       app().innerHTML = viewEvent(); bind();
+    } else if (name === 'vnote-start') {
+      await vnoteStart();
+    } else if (name === 'vnote-stop') {
+      await vnoteStop(true);
+    } else if (name === 'vnote-cancel') {
+      await vnoteStop(false);
+    } else if (name === 'msg-delete') {
+      const media = el.dataset.media || '';
+      const kind = el.dataset.kind;
+      const r = kind === 'dm'
+        ? await authed('al_dm_delete', { p_id: Number(id) })
+        : await authed('al_chat_delete', { p_id: Number(id) });
+      if (r && r.media) await vnoteDelete(mediaPathFromUrl(r.media));
+      toast('الرسالة اتمسحت');
+      if (kind === 'dm') {
+        const dmForm = document.querySelector('#f-dm');
+        if (dmForm) await sheetDM(Number(dmForm.dataset.other));
+      } else {
+        await loadChat();
+        const box = document.getElementById('chatbox');
+        if (box) box.innerHTML = chatHTML();
+      }
     } else if (name === 'home-pay') {
       const r = await authed('al_home_pay', {});
       S.me = r.me;
@@ -1920,6 +1943,126 @@ function homeCard() {
   </div>`;
 }
 
+
+/* ---------------- فويس نوت ---------------- */
+const VNOTE = { rec: null, chunks: [], raw: null, out: null, t0: 0, timer: null, max: 30, busy: false };
+
+const SUPABASE_URL = 'https://tyolsxitrjjbtmaguolv.supabase.co';
+
+async function vnoteStart() {
+  if (VNOTE.busy) return;
+  VNOTE.busy = true;
+  try {
+    VNOTE.raw = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } });
+    const prevPreset = VOICE.preset;
+    VOICE.preset = localStorage.getItem('aalam_voice_preset') || 'robot';
+    VNOTE.out = voiceDisguise(VNOTE.raw);
+    VOICE.preset = prevPreset;
+    if (!VNOTE.out || !VNOTE.out.getAudioTracks().length) throw new Error('مش عارف أجهّز تغيير الصوت — مش هبعت صوتك الأصلي');
+    VNOTE.chunks = [];
+    VNOTE.rec = new MediaRecorder(VNOTE.out, { mimeType: MediaRecorder.isTypeSupported('audio/webm;codecs=opus') ? 'audio/webm;codecs=opus' : 'audio/webm' });
+    VNOTE.rec.ondataavailable = (e) => { if (e.data && e.data.size) VNOTE.chunks.push(e.data); };
+    VNOTE.rec.start();
+    VNOTE.t0 = Date.now();
+    VNOTE.timer = setInterval(() => {
+      const left = VNOTE.max - Math.floor((Date.now() - VNOTE.t0) / 1000);
+      const el = document.getElementById('vnote-sec');
+      if (el) el.textContent = left > 0 ? left + 'ث' : '٠';
+      if (left <= 0) vnoteStop(true);
+    }, 300);
+    paintVnote();
+  } catch (e) {
+    VNOTE.busy = false;
+    toast((e && e.name === 'NotAllowedError') ? 'المتصفح رفض المايك' : ((e && e.message) || 'مش عارف أفتح المايك'), true);
+    vnoteCleanup();
+    paintVnote();
+  }
+}
+
+function paintVnote() {
+  const bar = document.getElementById('vnote-bar');
+  if (!bar) return;
+  if (VNOTE.rec && VNOTE.rec.state === 'recording') {
+    bar.innerHTML = `<span class="vdot"></span><b>بيسجل</b><span id="vnote-sec" class="tiny">${VNOTE.max}ث</span>
+      <button class="btn sm primary" data-act="vnote-stop" type="button">ابعت</button>
+      <button class="btn sm ghost" data-act="vnote-cancel" type="button">الغي</button>`;
+  } else {
+    bar.innerHTML = `<button class="btn sm ghost" data-act="vnote-start" type="button">🎙️ فويس نوت</button>`;
+  }
+}
+
+async function vnoteStop(send) {
+  if (!VNOTE.rec) return;
+  if (VNOTE.timer) { clearInterval(VNOTE.timer); VNOTE.timer = null; }
+  const rec = VNOTE.rec;
+  const done = new Promise((r) => { rec.onstop = r; });
+  try { rec.stop(); } catch (e) { }
+  await done;
+  const secs = Math.max(1, Math.round((Date.now() - VNOTE.t0) / 1000));
+  if (!send) { vnoteCleanup(); paintVnote(); return; }
+  const blob = new Blob(VNOTE.chunks, { type: 'audio/webm' });
+  vnoteCleanup();
+  if (blob.size < 800) { toast('التسجيل قصير جدًا', true); paintVnote(); return; }
+  const name = 'v/' + (S.me ? S.me.id : 0) + '-' + Date.now() + '-' + Math.random().toString(36).slice(2, 8) + '.webm';
+  try {
+    const up = await fetch(SUPABASE_URL + '/storage/v1/object/voice/' + name, {
+      method: 'POST',
+      headers: { apikey: KEY, Authorization: 'Bearer ' + KEY, 'Content-Type': 'audio/webm', 'x-upsert': 'false' },
+      body: blob,
+    });
+    if (!up.ok) throw new Error('الرفع فشل (' + up.status + ')');
+    const url = SUPABASE_URL + '/storage/v1/object/public/voice/' + name;
+    const dmForm = document.querySelector('#f-dm');
+    if (dmForm) {
+      await authed('al_dm_send', { p_to_id: Number(dmForm.dataset.other), p_body: '', p_media: url });
+      const r = await authed('al_dm_list', { p_other_id: Number(dmForm.dataset.other) });
+      S.me = r.me;
+      const box = document.getElementById('dmbox');
+      if (box) {
+        box.innerHTML = (r.messages || []).map((m) => `<div class="chat-row${m.mine ? ' mine' : ''}"><span>${esc(m.body)}${vnoteBubble(m.media)}</span><i>${clock(m.created_at)}</i></div>`).join('');
+        box.scrollTop = 1e6;
+      }
+      toast('اتبعت فويس نوت (' + secs + 'ث)');
+    } else {
+      await authed('al_chat_send', { p_body: '', p_media: url });
+      await loadChat();
+      const box = document.getElementById('chatbox');
+      if (box) { box.innerHTML = chatHTML(); box.scrollTop = 1e6; }
+      toast('اتبعت فويس نوت (' + secs + 'ث)');
+    }
+  } catch (e) {
+    toast((e && e.message) || 'مش عارف أرفع التسجيل', true);
+  }
+  paintVnote();
+}
+
+function vnoteCleanup() {
+  if (VNOTE.raw) { VNOTE.raw.getTracks().forEach((t) => t.stop()); VNOTE.raw = null; }
+  if (VNOTE.out) { VNOTE.out.getTracks().forEach((t) => t.stop()); VNOTE.out = null; }
+  VNOTE.rec = null;
+  VNOTE.busy = false;
+  if (VNOTE.timer) { clearInterval(VNOTE.timer); VNOTE.timer = null; }
+}
+
+async function vnoteDelete(path) {
+  if (!path) return;
+  try {
+    await fetch(SUPABASE_URL + '/storage/v1/object/voice/' + path, {
+      method: 'DELETE', headers: { apikey: KEY, Authorization: 'Bearer ' + KEY },
+    });
+  } catch (e) { }
+}
+
+function vnoteBubble(media) {
+  if (!media) return '';
+  return `<div class="vnote"><audio controls preload="none" src="${esc(media)}"></audio></div>`;
+}
+
+function mediaPathFromUrl(url) {
+  const i = String(url || '').indexOf('/object/public/voice/');
+  return i === -1 ? '' : String(url).slice(i + '/object/public/voice/'.length);
+}
+
 function viewEvent() {
   const e = S.event;
   if (!e) return `${header()}<div class="empty">مفيش حدث</div>${nav()}`;
@@ -1994,7 +2137,7 @@ async function loadDMs() {
 function chatHTML() {
   if (!S.chat.length) return '<div class="empty tiny" style="padding:14px">لسه محدش اتكلم — ابدأ انت</div>';
   return S.chat.map((m) => `<div class="chat-row${S.me && m.player_id === S.me.id ? ' mine' : ''}">
-    <b>${esc(m.name)}</b><span>${esc(m.body)}</span><i>${clock(m.created_at)}</i></div>`).join('');
+    <b>${esc(m.name)}</b><span>${esc(m.body)}${vnoteBubble(m.media)}</span><i>${clock(m.created_at)}</i></div>`).join('');
 }
 
 async function sheetDM(id) {
@@ -2002,7 +2145,7 @@ async function sheetDM(id) {
   S.me = r.me;
   const o = r.other;
   const body = (msgs) => msgs.length
-    ? msgs.map((m) => `<div class="chat-row${m.mine ? ' mine' : ''}"><span>${esc(m.body)}</span><i>${clock(m.created_at)}</i></div>`).join('')
+    ? msgs.map((m) => `<div class="chat-row${m.mine ? ' mine' : ''}"><span>${esc(m.body)}${vnoteBubble(m.media)}</span><i>${clock(m.created_at)}</i></div>`).join('')
     : '<div class="empty tiny" style="padding:14px">مفيش رسايل — ابدأ انت</div>';
   openSheet(`
     <div class="row" style="margin-bottom:10px">
@@ -2010,6 +2153,7 @@ async function sheetDM(id) {
       <div class="grow"><h3>${esc(o.name)}</h3><div class="tiny muted">${esc(o.job || '')}</div></div>
     </div>
     <div id="dmbox" class="chatbox">${body(r.messages || [])}</div>
+    <div id="vnote-bar" class="vnotebar"></div>
     <form id="f-dm" class="chatform" data-other="${o.id}">
       <input name="body" placeholder="اكتب رسالة…" maxlength="400" autocomplete="off">
       <button class="btn sm primary" type="submit">ابعت</button>
