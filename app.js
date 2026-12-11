@@ -47,7 +47,7 @@ const $ = (sel) => document.querySelector(sel);
 const app = () => $('#app');
 const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const fmt = (n) => Number(n || 0).toLocaleString('en-US', { maximumFractionDigits: 2 });
-let CUR = { name: 'z', symbol: 'z', name_ar: 'زد', per_egp: 1 };
+let CUR = { name: 'دولاجنيه', symbol: 'دولاجنيه', name_ar: 'دولاجنيه', per_egp: 1 };
 const money = (n) => fmt(n) + ' ' + CUR.symbol;
 const egp = (n) => fmt(n) + ' ج.م';
 async function loadCurrency() {
