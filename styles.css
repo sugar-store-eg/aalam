@@ -265,6 +265,8 @@ h1,h2,h3{letter-spacing:-.4px}
 .nowbar{border-radius:16px;padding:12px 14px;font-size:13px;background:linear-gradient(90deg,rgba(232,189,104,.16),rgba(232,189,104,.05));border-color:rgba(232,189,104,.22)}
 
 /* شارة المكان + أفاتارات صغيرة */
+button.item{width:100%;text-align:right;font-family:inherit;color:inherit;cursor:pointer}
+button.item:active{transform:scale(.995)}
 .place-badge{
   width:52px;height:52px;border-radius:17px;background:linear-gradient(180deg,#16212c,#0e161f);
   border:1px solid var(--line2);display:grid;place-items:center;font-size:24px;flex:none;
