@@ -1,0 +1,856 @@
+/* عالم — النسخة الأولى
+   تطبيق صفحة واحدة: خريطة، سوق بضمان، بنك، شغل، دعوات. */
+
+const API = 'https://tyolsxitrjjbtmaguolv.supabase.co/rest/v1/rpc/';
+const KEY = 'sb_publishable_TMiJ-fSauhFErc7zKwDmMw_N6FLi7nn';
+
+const S = {
+  token: localStorage.getItem('aalam_token') || null,
+  me: null,
+  jobs: null,
+  places: [],
+  players: [],
+  invites: 0,
+  feed: [],
+  listings: [],
+  orders: [],
+  ledger: [],
+  inv: { incoming: [], outgoing: [] },
+  mapTimer: null,
+  paintTimer: null,
+  meTimer: null,
+  seenInvite: 0,
+};
+
+/* ---------------- helpers ---------------- */
+const $ = (sel) => document.querySelector(sel);
+const app = () => $('#app');
+const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const fmt = (n) => Number(n || 0).toLocaleString('en-US', { maximumFractionDigits: 2 });
+const money = (n) => fmt(n) + ' ج.م';
+const clock = (d) => new Date(d).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
+const dayMonth = (d) => new Date(d).toLocaleDateString('ar-EG', { day: 'numeric', month: 'short' });
+const when = (d) => {
+  const t = new Date(d); const diff = (Date.now() - t.getTime()) / 1000;
+  if (diff < 60) return 'دلوقتي';
+  if (diff < 3600) return 'قبل ' + Math.floor(diff / 60) + ' دقيقة';
+  if (diff < 86400) return 'قبل ' + Math.floor(diff / 3600) + ' ساعة';
+  return dayMonth(d) + ' · ' + clock(d);
+};
+const secsLeft = (d) => Math.max(0, Math.ceil((new Date(d).getTime() - Date.now()) / 1000));
+const tierClass = (t) => (t === 'فقير' ? 't-poor' : t === 'متوسط' ? 't-mid' : t === 'ميسور' ? 't-ok' : 't-rich');
+const pin = (t) => `<span class="pill ${tierClass(t)}">${esc(t)}</span>`;
+
+function toast(msg, isErr) {
+  const el = $('#toast');
+  el.textContent = msg;
+  el.className = 'toast' + (isErr ? ' err' : '');
+  el.hidden = false;
+  clearTimeout(el._t);
+  el._t = setTimeout(() => { el.hidden = true; }, isErr ? 4200 : 2600);
+}
+
+function openSheet(html) {
+  const sh = $('#sheet');
+  sh.innerHTML = `<div class="scrim" data-close="1"></div><div class="body"><div class="grab"></div>${html}</div>`;
+  sh.hidden = false;
+  sh.querySelectorAll('[data-close]').forEach((n) => n.addEventListener('click', closeSheet));
+}
+function closeSheet() { const sh = $('#sheet'); sh.hidden = true; sh.innerHTML = ''; }
+
+async function api(fn, body = {}) {
+  const r = await fetch(API + fn, {
+    method: 'POST',
+    headers: { apikey: KEY, Authorization: 'Bearer ' + KEY, 'Content-Type': 'application/json' },
+    body: JSON.stringify(body),
+  });
+  const txt = await r.text();
+  let data = null;
+  try { data = txt ? JSON.parse(txt) : null; } catch (_) { }
+  if (!r.ok) {
+    let msg = (data && (data.message || data.error_description || data.hint)) || 'حصلت مشكلة، جرّب تاني';
+    if (/الجلسة انتهت|سجّل دخول/.test(msg)) { hardLogout(); throw new Error(msg); }
+    throw new Error(msg);
+  }
+  return data;
+}
+const authed = (fn, body = {}) => api(fn, { p_token: S.token, ...body });
+
+function hardLogout() {
+  localStorage.removeItem('aalam_token');
+  S.token = null; S.me = null;
+  stopLoops();
+  location.hash = '#/welcome';
+}
+
+/* ---------------- auth ---------------- */
+async function doSignup(e) {
+  e.preventDefault();
+  const f = e.target;
+  const btn = f.querySelector('button[type=submit]');
+  btn.disabled = true;
+  try {
+    const res = await api('al_signup', {
+      p_name: f.name.value.trim(),
+      p_phone: f.phone.value.trim(),
+      p_pin: f.pin.value.trim(),
+      p_job: f.job.value,
+    });
+    localStorage.setItem('aalam_token', res.token);
+    S.token = res.token; S.me = res.me;
+    location.hash = '#/map';
+    toast('أهلاً بيك في عالم، ' + res.me.name);
+  } catch (err) {
+    toast(err.message, true);
+  } finally { btn.disabled = false; }
+}
+
+async function doLogin(e) {
+  e.preventDefault();
+  const f = e.target;
+  const btn = f.querySelector('button[type=submit]');
+  btn.disabled = true;
+  try {
+    const res = await api('al_login', { p_phone: f.phone.value.trim(), p_pin: f.pin.value.trim() });
+    localStorage.setItem('aalam_token', res.token);
+    S.token = res.token; S.me = res.me;
+    location.hash = '#/map';
+    toast('نورت تاني، ' + res.me.name);
+  } catch (err) {
+    toast(err.message, true);
+  } finally { btn.disabled = false; }
+}
+
+/* ---------------- header + nav ---------------- */
+function header() {
+  const m = S.me;
+  return `<div class="hdr">
+    <div class="brand"><span class="dot"></span>عالم</div>
+    <div class="spacer"></div>
+    ${m ? `<div class="chip">رصيدك <span class="amt" id="mechip">${money(m.balance)}</span></div>
+    <button class="iconbtn" data-nav="#/invites" aria-label="الدعوات">
+      <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M18 8a6 6 0 1 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.7 21a2 2 0 0 1-3.4 0"/></svg>
+      ${S.invites ? `<span class="badge">${S.invites}</span>` : ''}
+    </button>` : ''}
+  </div>`;
+}
+
+const NAV = [
+  ['#/map', 'الخريطة', '<path d="M9 3 3 5v16l6-2 6 2 6-2V3l-6 2-6-2Z"/><path d="M9 3v16M15 5v16"/>'],
+  ['#/market', 'السوق', '<path d="M6 2 4 6v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V6l-2-4H6Z"/><path d="M4 8h16"/><path d="M9 12a3 3 0 0 0 6 0"/>'],
+  ['#/bank', 'البنك', '<path d="M3 10 12 4l9 6"/><path d="M5 10v9h14v-9"/><path d="M9 19v-5h6v5"/>'],
+  ['#/orders', 'طلباتي', '<path d="M8 6h13M8 12h13M8 18h13"/><circle cx="3.5" cy="6" r="1.2"/><circle cx="3.5" cy="12" r="1.2"/><circle cx="3.5" cy="18" r="1.2"/>'],
+  ['#/me', 'أنا', '<circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 3.6-6 8-6s8 2 8 6"/>'],
+];
+function nav() {
+  const h = location.hash || '#/map';
+  return `<nav class="nav"><div class="nav-in">${NAV.map(([href, label, icon]) => {
+    const on = h === href || (href === '#/map' && (h.startsWith('#/place') || h.startsWith('#/cafe')));
+    return `<a href="${href}" class="${on ? 'on' : ''}"><svg viewBox="0 0 24 24">${icon}</svg>${label}</a>`;
+  }).join('')}</div></nav>`;
+}
+
+/* ---------------- map art ---------------- */
+const ROADS = `
+  <g stroke="#141d27" stroke-width="3.4" stroke-linecap="round">
+    <path d="M-4 34H104"/><path d="M-4 72H104"/><path d="M-4 104H104"/><path d="M-4 136H104"/>
+    <path d="M14 -4V154"/><path d="M46 -4V154"/><path d="M74 -4V154"/><path d="M96 -4V154"/>
+  </g>
+  <g stroke="#1a2531" stroke-width=".8" stroke-dasharray="2 3">
+    <path d="M-4 34H104"/><path d="M-4 72H104"/><path d="M-4 104H104"/><path d="M46 -4V154"/>
+  </g>`;
+const BLOCKS = `
+  <g fill="#0d141c" stroke="#151f29" stroke-width=".6">
+    <rect x="17" y="37" width="26" height="32" rx="3"/>
+    <rect x="49" y="37" width="22" height="32" rx="3"/>
+    <rect x="77" y="37" width="17" height="32" rx="3"/>
+    <rect x="17" y="75" width="26" height="26" rx="3"/>
+    <rect x="49" y="75" width="22" height="26" rx="3"/>
+    <rect x="77" y="75" width="17" height="26" rx="3"/>
+    <rect x="17" y="107" width="26" height="26" rx="3"/>
+    <rect x="49" y="107" width="45" height="26" rx="3"/>
+  </g>
+  <circle cx="60" cy="90" r="7" fill="#0e1c17" stroke="#16291f" stroke-width=".6"/>
+  <path d="M-4 60C18 56 26 66 40 62s22-14 38-8 18 16 30 12" fill="none" stroke="#0b2230" stroke-width="7" opacity=".9"/>`;
+
+function placePos(key) {
+  const p = S.places.find((x) => x.key === key);
+  return p ? { x: Number(p.x), y: Number(p.y), p } : null;
+}
+
+function playerXY(pl) {
+  const now = Date.now();
+  if (pl.moving_to && pl.arrives_at) {
+    const a = placePos(pl.place), b = placePos(pl.moving_to);
+    if (a && b) {
+      const t0 = pl.move_started ? new Date(pl.move_started).getTime() : new Date(pl.arrives_at).getTime() - 20000;
+      const t1 = new Date(pl.arrives_at).getTime();
+      const k = Math.min(1, Math.max(0, (now - t0) / Math.max(1, t1 - t0)));
+      return { x: a.x + (b.x - a.x) * k, y: a.y + (b.y - a.y) * k, moving: true };
+    }
+  }
+  const a = placePos(pl.place);
+  if (!a) return { x: 50, y: 120 };
+  const ang = (Number(pl.id) * 137.5) * Math.PI / 180;
+  const r = 5.4;
+  return { x: a.x + Math.cos(ang) * r, y: a.y + Math.sin(ang) * r };
+}
+
+function mapSVG() {
+  const me = S.me;
+  const mePos = me ? playerXY(me) : null;
+  const places = S.places.map((p) => {
+    const live = p.live;
+    return `<g class="marker" data-place="${esc(p.key)}">
+      <circle class="hit" cx="${p.x}" cy="${p.y}" r="9"/>
+      <circle class="pin" cx="${p.x}" cy="${p.y}" r="6" opacity="${live ? 1 : .62}"/>
+      <text x="${p.x}" y="${p.y + 1.7}" text-anchor="middle" font-size="5" opacity="${live ? 1 : .55}">${p.icon}</text>
+      ${p.count ? `<g><circle class="cntbg" cx="${p.x + 5.6}" cy="${p.y - 5.2}" r="2.6"/><text class="cnt" x="${p.x + 5.6}" y="${p.y - 4.3}">${p.count}</text></g>` : ''}
+      <text class="lbl" x="${p.x}" y="${p.y + 11}">${esc(p.name)}</text>
+    </g>`;
+  }).join('');
+
+  const others = S.players.map((pl) => {
+    const xy = playerXY(pl);
+    const cls = xy.moving ? 'pl moving' : 'pl';
+    return `<g class="${cls}" data-player="${pl.id}" style="cursor:pointer">
+      <circle cx="${xy.x}" cy="${xy.y}" r="3" fill="#22303f" stroke="#3d5166" stroke-width=".6"/>
+      <text x="${xy.x}" y="${xy.y + 1.1}" text-anchor="middle" font-size="2.6" fill="#cfdeee" font-family="inherit">${esc((pl.name || '?').slice(0, 1))}</text>
+      ${xy.moving ? `<text x="${xy.x}" y="${xy.y - 4.4}" text-anchor="middle" font-size="2.4" fill="#8698ab" font-family="inherit">${pl.move_mode === 'taxi' ? '🚕' : '🚶'}</text>` : ''}
+    </g>`;
+  }).join('');
+
+  return `<svg viewBox="0 0 100 150" role="img" aria-label="خريطة عالم">
+    <defs>
+      <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0" stop-color="#0a0f15"/><stop offset="1" stop-color="#070a0e"/>
+      </linearGradient>
+    </defs>
+    <rect width="100" height="150" fill="url(#sky)"/>
+    ${BLOCKS}
+    ${ROADS}
+    ${places}
+    ${others}
+    ${mePos ? `<g class="pme"><circle class="ring" cx="${mePos.x}" cy="${mePos.y}" r="3"/><circle cx="${mePos.x}" cy="${mePos.y}" r="3.1"/>${mePos.moving ? `<text x="${mePos.x}" y="${mePos.y - 4.6}" text-anchor="middle" font-size="2.4" fill="#e6b95f" font-family="inherit">${S.me.move_mode === 'taxi' ? '🚕' : '🚶'}</text>` : ''}</g>` : ''}
+  </svg>`;
+}
+
+function paintMap() {
+  const box = document.getElementById('mapbox');
+  if (!box) return;
+  box.innerHTML = mapSVG();
+  const me = S.me;
+  if (!me) return;
+  const now = document.getElementById('nowbar');
+  if (now) {
+    if (me.moving_to) {
+      const p = placePos(me.moving_to);
+      now.innerHTML = `<span>${me.move_mode === 'taxi' ? '🚕' : '🚶'}</span><div>في الطريق لـ <b>${esc(p ? p.p.name : '')}</b> · باقي ${secsLeft(me.arrives_at)} ثانية</div>`;
+    } else {
+      const p = placePos(me.place);
+      now.innerHTML = `<span>${p ? p.p.icon : '📍'}</span><div>انت في <b>${esc(p ? p.p.name : '')}</b></div>`;
+    }
+  }
+  const chip = document.getElementById('mechip');
+  if (chip) chip.textContent = money(me.balance);
+}
+
+/* ---------------- views ---------------- */
+function viewWelcome() {
+  return `${header()}
+  <div class="hero">
+    <div class="logo">🌍</div>
+    <h1>عالم</h1>
+    <p>مدينة افتراضية صغيرة. كل واحد بفلوسه وشغله،<br>وكل قرار بيفرق.</p>
+  </div>
+  <div class="feat">
+    <div class="f"><div class="i">🛍️</div><div class="x"><b>سوق بضمان</b>اعرض حاجتك أو اشتري من غيرك. الفلوس بتتحجز لحد ما تأكد إنك استلمت، والبايع بيدفع ٥٪ عمولة.</div></div>
+    <div class="f"><div class="i">🗺️</div><div class="x"><b>ناس بتمشي على الخريطة</b>شوف مين فين، وابعتله «قابلني في المكان الفلاني».</div></div>
+    <div class="f"><div class="i">🚕</div><div class="x"><b>مشي أو عربية</b>تمشي ببلاش وتاخد وقت، أو تدفع وتوصل أسرع. الفلوس بتفرق.</div></div>
+    <div class="f"><div class="i">💰</div><div class="x"><b>فقير وغني</b>تبدأ برأس مال ويومية حسب شغلك، والشغل بيغيّر مستواك مع الوقت.</div></div>
+  </div>
+  <div class="grid2" style="margin-top:6px">
+    <a class="btn primary" href="#/signup">افتح حساب</a>
+    <a class="btn ghost" href="#/login">عندي حساب</a>
+  </div>
+  <p class="tiny muted" style="text-align:center;margin-top:16px">فلوس عالم خيالية للعب بس — مفيش أي سحب لفلوس حقيقية.</p>`;
+}
+
+function viewSignup() {
+  const jobs = S.jobs || [];
+  const first = jobs[2] ? jobs[2].key : (jobs[0] ? jobs[0].key : '');
+  return `${header()}
+  <div class="sec-title"><h2>افتح حسابك</h2></div>
+  <form id="f-signup" class="card form">
+    <label>اسمك في العالم</label>
+    <input name="name" required maxlength="24" placeholder="مثال: محمد" autocomplete="name">
+    <label>رقم الموبايل</label>
+    <input name="phone" required inputmode="tel" placeholder="01xxxxxxxxx" autocomplete="tel">
+    <label>رقم سري (٤ أرقام أو أكتر)</label>
+    <input name="pin" required inputmode="numeric" type="password" maxlength="12" placeholder="••••">
+    <label style="margin-bottom:10px">شغلانتك (بتحدد رأس المال واليومية)</label>
+    <div id="jobs">
+      ${jobs.map((j) => `<button type="button" class="job ${j.key === first ? 'on' : ''}" data-job="${esc(j.key)}">
+        <div class="jl"><div class="jn">${esc(j.title)}</div><div class="js">يومية ${money(j.daily_income)}</div></div>
+        <div class="jp">رأس المال<b>${money(j.start_capital)}</b></div>
+      </button>`).join('')}
+    </div>
+    <input type="hidden" name="job" value="${esc(first)}">
+    <button class="btn primary" type="submit" style="margin-top:8px">ابدأ في عالم</button>
+  </form>
+  <p class="tiny muted" style="text-align:center;margin-top:14px">عندك حساب؟ <a href="#/login" class="gold">سجّل دخول</a></p>`;
+}
+
+function viewLogin() {
+  return `${header()}
+  <div class="sec-title"><h2>دخول</h2></div>
+  <form id="f-login" class="card form">
+    <label>رقم الموبايل</label>
+    <input name="phone" required inputmode="tel" placeholder="01xxxxxxxxx" autocomplete="tel">
+    <label>الرقم السري</label>
+    <input name="pin" required inputmode="numeric" type="password" maxlength="12" placeholder="••••">
+    <button class="btn primary" type="submit" style="margin-top:16px">ادخل</button>
+  </form>
+  <p class="tiny muted" style="text-align:center;margin-top:14px">لسه معندكش حساب؟ <a href="#/signup" class="gold">افتح حساب</a></p>`;
+}
+
+function viewMap() {
+  const me = S.me;
+  if (!me) return viewWelcome();
+  return `${header()}
+  <div class="nowbar" id="nowbar"></div>
+  <div class="mapwrap"><div id="mapbox">${mapSVG()}</div>
+    <div class="map-hint"><span>دوس على مكان تروحه</span><span>${S.players.length + 1} في العالم</span></div>
+  </div>
+  <div class="sec-title"><h2>الناس في عالم</h2><span class="more">دوس على حد تعزمه</span></div>
+  <div class="list">
+    ${S.players.length ? S.players.map((p) => {
+      const ph = p.moving_to ? `في الطريق لـ ${(S.places.find((x) => x.key === p.moving_to) || {}).name || ''}` : ((S.places.find((x) => x.key === p.place) || {}).name || '');
+      return `<button class="item" data-player="${p.id}">
+        <div class="av">${esc((p.name || '?').slice(0, 1))}</div>
+        <div class="grow"><div class="t">${esc(p.name)} ${pin(p.tier)}</div><div class="s">${esc(p.job || '')} · ${esc(ph)}</div></div>
+        <div class="end tiny ${p.online ? 'green' : 'muted'}">${p.online ? 'موجود' : 'غايب'}</div>
+      </button>`;
+    }).join('') : `<div class="empty"><span class="em">👥</span>لسه انت لوحدك في عالم — ابعت اللينك لصحابك</div>`}
+  </div>`;
+}
+
+function viewMarket() {
+  const me = S.me;
+  const feed = S.feed || [];
+  return `${header()}
+  <div class="sec-title"><h2>السوق</h2><button class="btn sm ghost" data-act="sell">+ اعرض حاجة</button></div>
+  ${feed.length ? `<div class="ticker">${feed.map((f) => `<div class="tk">✅ ${esc(f.buyer)} اشترى «${esc(f.title)}» من ${esc(f.seller)} بـ ${money(f.price)}</div>`).join('')}</div>` : ''}
+  <div class="list" style="margin-top:12px">
+    ${(S.listings || []).length ? S.listings.map((l) => `
+      <div class="item">
+        <div class="av">🏷️</div>
+        <div class="grow">
+          <div class="t">${esc(l.title)}</div>
+          <div class="s">${esc(l.seller_name)} ${pin(l.seller_tier)} · ${esc(l.seller_job || '')}</div>
+          ${l.details ? `<div class="tiny muted" style="margin-top:2px">${esc(l.details)}</div>` : ''}
+        </div>
+        <div class="end">
+          <div class="gold" style="font-weight:800">${money(l.price)}</div>
+          ${l.mine
+        ? `<div class="tiny muted">${l.status === 'held' ? 'محجوز' : 'معروض'}${l.status === 'active' ? ` · <button class="tiny red" data-act="cancel-listing" data-id="${l.id}">الغي</button>` : ''}</div>`
+        : `<button class="btn sm primary" data-act="buy" data-id="${l.id}" style="margin-top:5px">اشتري</button>`}
+        </div>
+      </div>`).join('') : `<div class="empty"><span class="em">🛍️</span>مفيش حاجة معروضة دلوقتي — اعرض انت أول واحدة</div>`}
+  </div>
+  <p class="tiny muted" style="margin-top:14px">الفلوس بتتحجز منك في الضمان، ومبتوصلش للبايع غير لما تدوس «استلمت». البايع بياخد المبلغ ناقص عمولة ٥٪.</p>`;
+}
+
+function viewBank() {
+  const me = S.me;
+  return `${header()}
+  <div class="card" style="text-align:center">
+    <div class="small muted">رصيدك في البنك</div>
+    <div class="bal">${fmt(me.balance)}<small>ج.م</small></div>
+    <div class="tiny muted">${esc(me.job_title || '')} · ${pin(me.tier)}</div>
+  </div>
+  <div class="sec-title"><h2>تحويل فلوس</h2></div>
+  <form id="f-transfer" class="card form">
+    <label>رقم اللي هتحوّل له</label>
+    <input name="phone" required inputmode="tel" placeholder="01xxxxxxxxx">
+    <div class="grid2">
+      <div><label>المبلغ</label><input name="amount" required inputmode="decimal" placeholder="0" type="number" step="0.01" min="1"></div>
+      <div><label>ملاحظة</label><input name="note" maxlength="60" placeholder="سلفة"></div>
+    </div>
+    <button class="btn primary" type="submit" style="margin-top:14px">حوّل</button>
+  </form>
+  <div class="sec-title"><h2>سجل الحركات</h2><span class="more">آخر ${(S.ledger || []).length}</span></div>
+  <div class="list">
+    ${(S.ledger || []).length ? S.ledger.map((t) => {
+      const pos = Number(t.amount) >= 0;
+      const icon = t.kind === 'income' ? '💼' : t.kind === 'sell' ? '🏷️' : t.kind === 'buy' ? '🛒' : t.kind === 'taxi' ? '🚕' : t.kind === 'refund' ? '↩️' : t.kind === 'start' ? '🎁' : pos ? '⬇️' : '⬆️';
+      return `<div class="item">
+        <div class="av">${icon}</div>
+        <div class="grow"><div class="t">${esc(t.note || t.kind)}</div>
+          <div class="s">${t.other_name ? esc(t.other_name) + ' · ' : ''}${when(t.created_at)} · ${clock(t.created_at)}</div></div>
+        <div class="end ${pos ? 'amt-pos' : 'amt-neg'}">${pos ? '+' : '−'}${fmt(Math.abs(t.amount))}</div>
+      </div>`;
+    }).join('') : `<div class="empty"><span class="em">🧾</span>مفيش حركات لسه</div>`}
+  </div>`;
+}
+
+function viewOrders() {
+  return `${header()}
+  <div class="sec-title"><h2>طلباتي</h2><span class="more">ضمان وبيع وشرا</span></div>
+  <div class="list">
+    ${(S.orders || []).length ? S.orders.map((o) => {
+      const st = o.status === 'escrow' ? (o.side === 'buyer' ? 'فلوسك محجوزة — استلمت؟' : 'مستني المشتري يأكد') :
+        o.status === 'released' ? 'خلصت' : 'اتلغت ورجعت الفلوس';
+      return `<div class="card" style="padding:13px 14px">
+        <div class="between">
+          <div><div style="font-weight:700">${esc(o.title)}</div>
+          <div class="tiny muted">${o.side === 'buyer' ? 'من' : 'لـ'} ${esc(o.other_name)} · ${when(o.created_at)}</div></div>
+          <div class="gold" style="font-weight:800">${money(o.price)}</div>
+        </div>
+        <div class="tiny ${o.status === 'released' ? 'green' : o.status === 'refunded' ? 'red' : 'blue'}" style="margin-top:8px">${st}${o.status === 'released' && o.side === 'seller' ? ` · قبضت ${money(Number(o.price) - Number(o.fee))} بعد العمولة` : ''}</div>
+        ${o.status === 'escrow' ? `<div class="grid2" style="margin-top:10px">
+          ${o.side === 'buyer'
+          ? `<button class="btn sm green" data-act="confirm" data-id="${o.id}">استلمت — حرّر الفلوس</button>`
+          : `<button class="btn sm ghost" data-act="nudge" data-id="${o.id}">فاتح الطلب</button>`}
+          <button class="btn sm red" data-act="cancel-order" data-id="${o.id}">إلغاء</button>
+        </div>` : ''}
+      </div>`;
+    }).join('') : `<div class="empty"><span class="em">📦</span>مفيش طلبات — اشتري حاجة من السوق</div>`}
+  </div>`;
+}
+
+function viewMe() {
+  const me = S.me;
+  const ready = me.can_work;
+  const left = me.work_ready_at ? secsLeft(me.work_ready_at) : 0;
+  return `${header()}
+  <div class="card">
+    <div class="row">
+      <div class="av" style="width:52px;height:52px;border-radius:16px;background:var(--panel3);display:grid;place-items:center;font-size:22px">${esc(me.name.slice(0, 1))}</div>
+      <div class="grow"><div style="font-weight:800;font-size:17px">${esc(me.name)}</div>
+        <div class="tiny muted">${esc(me.job_title || '')} · ${esc(me.phone)}</div></div>
+      ${pin(me.tier)}
+    </div>
+    <div class="divider"></div>
+    <div class="between"><span class="muted small">رصيدك</span><b class="gold">${money(me.balance)}</b></div>
+    <div class="between" style="margin-top:6px"><span class="muted small">مستواك</span><b>${esc(me.tier)}</b></div>
+  </div>
+
+  <div class="sec-title"><h2>الشغل</h2><span class="more">كل نص ساعة</span></div>
+  <div class="card">
+    <div class="between"><div><div style="font-weight:700">${esc(me.job_title || '')}</div>
+      <div class="tiny muted">كل مرة بتاخد ربع يوميتك</div></div>
+      <button class="btn sm ${ready ? 'primary' : 'ghost'}" data-act="work" ${ready ? '' : 'disabled'} id="workbtn">
+        ${ready ? 'اشتغل' : 'استنى ' + left + 'ث'}
+      </button></div>
+  </div>
+
+  <div class="sec-title"><h2>حاجاتك</h2></div>
+  <div class="list">
+    <a class="item" href="#/invites"><div class="av">✉️</div><div class="grow"><div class="t">الدعوات</div><div class="s">${S.invites ? S.invites + ' دعوة مستنية ردك' : 'مفيش دعوات جديدة'}</div></div><div class="end muted">›</div></a>
+    <a class="item" href="#/orders"><div class="av">📦</div><div class="grow"><div class="t">طلباتي</div><div class="s">ضمان وشرا وبيع</div></div><div class="end muted">›</div></a>
+    <a class="item" href="#/bank"><div class="av">🧾</div><div class="grow"><div class="t">سجل الحركات</div><div class="s">مين دفع لمين وإمتى</div></div><div class="end muted">›</div></a>
+  </div>
+  <button class="btn ghost" style="margin-top:18px" data-act="logout">تسجيل خروج</button>
+  <p class="tiny muted" style="text-align:center;margin-top:14px">فلوس عالم خيالية للعب بس.</p>`;
+}
+
+function viewInvites() {
+  const inc = S.inv.incoming || [], out = S.inv.outgoing || [];
+  return `${header()}
+  <div class="sec-title"><h2>الدعوات</h2><span class="more">قابلني في…</span></div>
+  ${inc.length ? inc.map((i) => `
+    <div class="card" style="padding:14px">
+      <div class="between">
+        <div><div style="font-weight:700">${esc(i.from_name)} عزمك</div>
+        <div class="tiny muted">${esc(i.from_job || '')} · ${when(i.created_at)}</div></div>
+        <div style="font-size:22px">${i.place_icon || '📍'}</div>
+      </div>
+      <div style="margin-top:8px">قابلني في <b class="gold">${esc(i.place_name)}</b></div>
+      ${i.note ? `<div class="tiny muted" style="margin-top:3px">«${esc(i.note)}»</div>` : ''}
+      <div class="grid2" style="margin-top:11px">
+        <button class="btn sm green" data-act="inv-accept" data-id="${i.id}" data-place="${esc(i.place_key)}">موافق</button>
+        <button class="btn sm red" data-act="inv-decline" data-id="${i.id}">مش فاضي</button>
+      </div>
+    </div>`).join('') : `<div class="empty"><span class="em">✉️</span>مفيش دعوات جديدة</div>`}
+  ${out.length ? `<div class="sec-title"><h2>دعوات بعتها</h2></div><div class="list">
+    ${out.map((i) => `<div class="item"><div class="av">${i.place_icon || '📍'}</div>
+      <div class="grow"><div class="t">${esc(i.to_name)}</div><div class="s">${esc(i.place_name)} · ${when(i.created_at)}</div></div>
+      <div class="end tiny ${i.status === 'accepted' ? 'green' : i.status === 'pending' ? 'muted' : 'red'}">${i.status === 'accepted' ? 'وافق' : i.status === 'pending' ? 'مستنية' : 'رفض'}</div></div>`).join('')}
+  </div>` : ''}`;
+}
+
+function viewPlace(key) {
+  const p = S.places.find((x) => x.key === key);
+  if (!p) return viewMap();
+  const here = S.players.filter((x) => x.place === key && !x.moving_to);
+  return `${header()}
+  <div class="card">
+    <div class="row"><div class="av" style="width:46px;height:46px;border-radius:14px;background:var(--panel3);display:grid;place-items:center;font-size:21px">${p.icon}</div>
+      <div class="grow"><div style="font-weight:800;font-size:17px">${esc(p.name)}</div><div class="tiny muted">${esc(p.blurb || '')}</div></div></div>
+  </div>
+  ${!p.live ? `<div class="card" style="margin-top:12px"><div class="between"><span>المكان ده لسه مش شغال</span><span class="pill">قريبًا</span></div><p class="tiny muted" style="margin:8px 0 0">هيتفتح في نسخة بعد كده. دلوقتي الأماكن الشغالة: بيتك، السوق، البنك، والقهوة.</p></div>` : ''}
+  <div class="sec-title"><h2>الناس هنا</h2></div>
+  <div class="list">
+    ${here.length ? here.map((x) => `<div class="item"><div class="av">${esc((x.name || '?').slice(0, 1))}</div>
+      <div class="grow"><div class="t">${esc(x.name)} ${pin(x.tier)}</div><div class="s">${esc(x.job || '')}</div></div></div>`).join('') : `<div class="empty">مفيش حد هنا دلوقتي</div>`}
+  </div>`;
+}
+
+/* ---------------- sheets ---------------- */
+function sheetPlace(key) {
+  const p = S.places.find((x) => x.key === key);
+  if (!p) return;
+  const me = S.me;
+  const here = me.place === key && !me.moving_to;
+  const a = placePos(me.place), b = placePos(key);
+  const dist = a && b ? Math.hypot(a.x - b.x, a.y - b.y) : 40;
+  const walkS = Math.max(6, Math.round(6 + dist * 0.35));
+  const taxiS = Math.max(3, Math.round(2 + dist * 0.09));
+  const fare = Math.max(10, Math.round(8 + dist * 0.6));
+  openSheet(`
+    <div class="row" style="margin-bottom:10px">
+      <div class="av" style="width:44px;height:44px;border-radius:14px;background:var(--panel3);display:grid;place-items:center;font-size:20px">${p.icon}</div>
+      <div class="grow"><h3>${esc(p.name)}</h3><div class="tiny muted">${esc(p.blurb || '')}</div></div>
+    </div>
+    ${here ? `<div class="acts">
+        ${p.live ? `<button class="btn primary" data-act="enter" data-place="${esc(key)}">ادخل ${esc(p.name)}</button>` : `<button class="btn ghost" disabled>لسه مش شغال — قريبًا</button>`}
+        <button class="btn ghost" data-close="1">تمام</button></div>`
+      : me.moving_to ? `<div class="tiny muted">انت في الطريق بالفعل لـ ${esc((placePos(me.moving_to) || { p: {} }).p.name || '')} — استنى توصل.</div>`
+        : `<div class="acts">
+        <button class="btn ghost" data-act="travel" data-place="${esc(key)}" data-mode="walk">🚶 امشي · ${walkS} ثانية · ببلاش</button>
+        <button class="btn primary" data-act="travel" data-place="${esc(key)}" data-mode="taxi">🚕 عربية · ${taxiS} ثواني · ${money(fare)}</button>
+      </div>`}
+  `);
+}
+
+function sheetPlayer(id) {
+  const p = S.players.find((x) => String(x.id) === String(id));
+  if (!p) return;
+  const place = p.moving_to ? (placePos(p.moving_to) || { p: {} }).p.name : (placePos(p.place) || { p: {} }).p.name;
+  const live = S.places.filter((x) => x.live);
+  openSheet(`
+    <div class="row" style="margin-bottom:10px">
+      <div class="av" style="width:44px;height:44px;border-radius:14px;background:var(--panel3);display:grid;place-items:center;font-size:20px">${esc(p.name.slice(0, 1))}</div>
+      <div class="grow"><h3>${esc(p.name)}</h3><div class="tiny muted">${esc(p.job || '')} · ${esc(place || '')}</div></div>
+      ${pin(p.tier)}
+    </div>
+    <div class="small muted">تحب تعزمه تقابلك فين؟</div>
+    <div class="acts">
+      ${live.map((x) => `<button class="btn ghost" data-act="invite" data-player="${p.id}" data-place="${esc(x.key)}">${x.icon} قابلني في ${esc(x.name)}</button>`).join('')}
+      <button class="btn" data-close="1">إلغاء</button>
+    </div>`);
+}
+
+function sheetSell() {
+  openSheet(`
+    <h3>اعرض حاجة للبيع</h3>
+    <div class="tiny muted" style="margin-bottom:6px">هتظهر لكل الناس في السوق. لما حد يشتري، فلوسه بتتحجز وبعدين توصلك ناقص عمولة ٥٪.</div>
+    <form id="f-sell" class="form">
+      <label>اسم الحاجة</label>
+      <input name="title" required maxlength="40" placeholder="مثال: موبايل مستعمل">
+      <label>تفاصيل (اختياري)</label>
+      <textarea name="details" rows="2" maxlength="140" placeholder="حالة، لون، أي حاجة تفيد"></textarea>
+      <label>السعر (ج.م)</label>
+      <input name="price" required inputmode="decimal" type="number" step="1" min="1" placeholder="0">
+      <button class="btn primary" type="submit" style="margin-top:14px">انشر في السوق</button>
+    </form>`);
+}
+
+function sheetBuy(id) {
+  const l = (S.listings || []).find((x) => String(x.id) === String(id));
+  if (!l) return;
+  const fee = Math.round(Number(l.price) * 0.05 * 100) / 100;
+  openSheet(`
+    <h3>تشتري «${esc(l.title)}»؟</h3>
+    <div class="tiny muted">من ${esc(l.seller_name)} · ${esc(l.seller_job || '')}</div>
+    <div class="card" style="margin-top:12px;background:var(--panel2)">
+      <div class="between"><span class="muted small">السعر</span><b class="gold">${money(l.price)}</b></div>
+      <div class="between" style="margin-top:6px"><span class="muted small">رصيدك</span><b>${money(S.me.balance)}</b></div>
+      <div class="between" style="margin-top:6px"><span class="muted small">عمولة البايع (مش عليك)</span><b>${money(fee)}</b></div>
+    </div>
+    <p class="tiny muted" style="margin-top:10px">فلوسك بتتحجز في الضمان لحد ما تدوس «استلمت» في طلباتي. لو حصلت مشكلة، تقدر تلغي وترجع فلوسك.</p>
+    <div class="acts">
+      <button class="btn primary" data-act="buy-confirm" data-id="${l.id}">ادفع من الضمان</button>
+      <button class="btn" data-close="1">إلغاء</button>
+    </div>`);
+}
+
+/* ---------------- actions ---------------- */
+async function act(name, el) {
+  const id = el.dataset.id, place = el.dataset.place, mode = el.dataset.mode, player = el.dataset.player;
+  try {
+    if (name === 'travel') {
+      closeSheet();
+      const r = await authed('al_move', { p_place: place, p_mode: mode });
+      S.me = r.me;
+      toast(mode === 'taxi' ? `عربية وصلت بعد ${r.seconds} ثانية · دفعت ${money(r.cost)}` : `ماشي… هتوصل بعد ${r.seconds} ثانية`);
+      if (location.hash !== '#/map') location.hash = '#/map'; else { paintMap(); }
+      setTimeout(refreshMap, 1500);
+    } else if (name === 'enter') {
+      closeSheet();
+      const key = place;
+      if (key === 'market') location.hash = '#/market';
+      else if (key === 'bank') location.hash = '#/bank';
+      else location.hash = '#/place/' + key;
+    } else if (name === 'invite') {
+      await authed('al_invite', { p_to_id: Number(player), p_place: place, p_note: '' });
+      closeSheet();
+      toast('الدعوة اتبعتت ✉️');
+    } else if (name === 'inv-accept') {
+      await authed('al_respond', { p_invite_id: Number(id), p_accept: true });
+      toast('تمام، هتلاقيه في ' + (placePos(el.dataset.place) || { p: {} }).p.name);
+      await loadInvites(); render();
+    } else if (name === 'inv-decline') {
+      await authed('al_respond', { p_invite_id: Number(id), p_accept: false });
+      toast('رديت بالرفض');
+      await loadInvites(); render();
+    } else if (name === 'sell') {
+      sheetSell();
+    } else if (name === 'buy') {
+      sheetBuy(id);
+    } else if (name === 'buy-confirm') {
+      closeSheet();
+      const r = await authed('al_buy', { p_listing_id: Number(id) });
+      S.me = r.me;
+      toast('اتحجزت في الضمان — روح «طلباتي» لما تستلم');
+      await Promise.all([loadMarket(), loadOrders(), loadMe()]);
+      render();
+    } else if (name === 'confirm') {
+      const r = await authed('al_confirm', { p_order_id: Number(id) });
+      S.me = r.me;
+      toast('تم — البايع قبض ' + money(r.seller_got) + ' بعد عمولة ' + money(r.fee));
+      await Promise.all([loadOrders(), loadMe(), loadMarket()]);
+      render();
+    } else if (name === 'cancel-order') {
+      await authed('al_cancel_order', { p_order_id: Number(id) });
+      toast('اتلغى ورجعت الفلوس');
+      await Promise.all([loadOrders(), loadMe(), loadMarket()]);
+      render();
+    } else if (name === 'cancel-listing') {
+      await authed('al_cancel_listing', { p_listing_id: Number(id) });
+      toast('شيلت الحاجة من السوق');
+      await loadMarket(); render();
+    } else if (name === 'nudge') {
+      toast('المشتري لسه ما أكدش الاستلام');
+    } else if (name === 'work') {
+      const r = await authed('al_work', {});
+      S.me = r.me;
+      toast('قبضت ' + money(r.gain) + ' من شغلك 💼');
+      render();
+    } else if (name === 'logout') {
+      hardLogout();
+    }
+  } catch (e) {
+    toast(e.message, true);
+  }
+}
+
+/* ---------------- data loading ---------------- */
+async function loadMe() {
+  const r = await authed('al_me', {});
+  S.me = r.me;
+  if (r.invites_pending > S.invites && S.invites !== 0) toast('عندك دعوة جديدة ✉️');
+  S.invites = Number(r.invites_pending || 0);
+}
+
+async function refreshMap() {
+  if (!S.token) return;
+  try {
+    const r = await authed('al_map', {});
+    S.me = r.me;
+    S.places = r.places || [];
+    S.players = r.players || [];
+    if (Number(r.invites_pending || 0) > S.invites) toast('وصلتك دعوة جديدة ✉️');
+    S.invites = Number(r.invites_pending || 0);
+    if (location.hash === '#/map' || location.hash === '' || location.hash === '#/') paintMap();
+    const badge = document.querySelector('.badge');
+    if (badge) badge.textContent = S.invites;
+  } catch (e) { /* silent */ }
+}
+
+async function loadMarket() {
+  const r = await authed('al_market', {});
+  S.me = r.me; S.listings = r.listings || []; S.feed = r.feed || [];
+}
+async function loadBank() {
+  const r = await authed('al_ledger', {});
+  S.me = r.me; S.ledger = r.rows || [];
+}
+async function loadOrders() {
+  const r = await authed('al_orders', {});
+  S.me = r.me; S.orders = r.orders || [];
+}
+async function loadInvites() {
+  const r = await authed('al_invites', {});
+  S.me = r.me; S.inv = { incoming: r.incoming || [], outgoing: r.outgoing || [] };
+  S.invites = S.inv.incoming.length;
+}
+
+function stopLoops() {
+  clearInterval(S.mapTimer); clearInterval(S.paintTimer); clearInterval(S.meTimer);
+  S.mapTimer = S.paintTimer = S.meTimer = null;
+}
+
+/* ---------------- router ---------------- */
+async function render() {
+  const hash = location.hash || (S.token ? '#/map' : '#/welcome');
+  const parts = hash.replace(/^#\//, '').split('/');
+  const page = parts[0] || (S.token ? 'map' : 'welcome');
+
+  stopLoops();
+
+  if (!S.token && !['welcome', 'signup', 'login'].includes(page)) {
+    app().innerHTML = viewWelcome(); bind(); return;
+  }
+
+  try {
+    if (page === 'welcome') {
+      app().innerHTML = viewWelcome(); bind(); return;
+    }
+    if (page === 'signup') {
+      if (!S.jobs) S.jobs = await api('al_jobs_list');
+      app().innerHTML = viewSignup(); bind(); return;
+    }
+    if (page === 'login') {
+      app().innerHTML = viewLogin(); bind(); return;
+    }
+
+    if (page === 'map') {
+      await refreshMap();
+      if (!S.me) { app().innerHTML = viewWelcome(); bind(); return; }
+      app().innerHTML = viewMap(); bind();
+      paintMap();
+      S.mapTimer = setInterval(refreshMap, 5000);
+      S.paintTimer = setInterval(paintMap, 900);
+      return;
+    }
+    if (page === 'market') {
+      await loadMarket();
+      app().innerHTML = viewMarket(); bind();
+      S.meTimer = setInterval(async () => { try { await loadMe(); const c = document.getElementById('mechip'); if (c) c.textContent = money(S.me.balance); } catch (e) { } }, 10000);
+      return;
+    }
+    if (page === 'bank') {
+      await loadBank();
+      app().innerHTML = viewBank(); bind();
+      return;
+    }
+    if (page === 'orders') {
+      await loadOrders();
+      app().innerHTML = viewOrders(); bind();
+      return;
+    }
+    if (page === 'me') {
+      await loadMe();
+      app().innerHTML = viewMe(); bind();
+      S.meTimer = setInterval(async () => {
+        try {
+          await loadMe();
+          const b = document.getElementById('workbtn');
+          if (b) {
+            if (S.me.can_work) { b.disabled = false; b.className = 'btn sm primary'; b.textContent = 'اشتغل'; }
+            else if (S.me.work_ready_at) { b.textContent = 'استنى ' + secsLeft(S.me.work_ready_at) + 'ث'; }
+          }
+          const c = document.getElementById('mechip'); if (c) c.textContent = money(S.me.balance);
+        } catch (e) { }
+      }, 4000);
+      return;
+    }
+    if (page === 'invites') {
+      await loadInvites();
+      app().innerHTML = viewInvites(); bind();
+      return;
+    }
+    if (page === 'place') {
+      if (!S.places.length) await refreshMap();
+      app().innerHTML = viewPlace(parts[1]); bind();
+      return;
+    }
+    app().innerHTML = viewMap(); bind();
+  } catch (e) {
+    if (/الجلسة انتهت|سجّل دخول/.test(e.message)) { hardLogout(); return; }
+    app().innerHTML = `${header()}<div class="card" style="margin-top:20px;text-align:center">
+      <div style="font-size:24px">⚠️</div><div style="margin-top:8px">${esc(e.message)}</div>
+      <button class="btn ghost" style="margin-top:14px" onclick="location.reload()">جرّب تاني</button></div>`;
+  }
+}
+
+/* ---------------- events ---------------- */
+function bind() {
+  const root = app();
+  root.querySelectorAll('[data-nav]').forEach((n) => n.addEventListener('click', () => { location.hash = n.dataset.nav; }));
+
+  const su = root.querySelector('#f-signup');
+  if (su) {
+    su.querySelectorAll('[data-job]').forEach((b) => b.addEventListener('click', () => {
+      su.querySelectorAll('[data-job]').forEach((x) => x.classList.remove('on'));
+      b.classList.add('on');
+      su.querySelector('input[name=job]').value = b.dataset.job;
+    }));
+    su.addEventListener('submit', doSignup);
+  }
+  const li = root.querySelector('#f-login');
+  if (li) li.addEventListener('submit', doLogin);
+
+  const tr = root.querySelector('#f-transfer');
+  if (tr) tr.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const b = tr.querySelector('button[type=submit]'); b.disabled = true;
+    try {
+      const r = await authed('al_transfer', {
+        p_to_phone: tr.phone.value.trim(),
+        p_amount: Number(tr.amount.value),
+        p_note: tr.note.value.trim(),
+      });
+      S.me = r.me;
+      toast('حوّلت ' + money(r.amount) + ' لـ ' + r.to);
+      await loadBank(); render();
+    } catch (err) { toast(err.message, true); b.disabled = false; }
+  });
+
+  const box = root.querySelector('#mapbox');
+  if (box) box.addEventListener('click', (e) => {
+    const pl = e.target.closest('[data-player]');
+    if (pl) { sheetPlayer(pl.dataset.player); return; }
+    const mp = e.target.closest('[data-place]');
+    if (mp) sheetPlace(mp.dataset.place);
+  });
+
+  root.querySelectorAll('.item[data-player]').forEach((n) => n.addEventListener('click', () => sheetPlayer(n.dataset.player)));
+
+  root.querySelectorAll('[data-act]').forEach((n) => n.addEventListener('click', (e) => {
+    e.preventDefault();
+    act(n.dataset.act, n);
+  }));
+}
+
+/* sheet-level actions (delegated once) */
+document.addEventListener('click', (e) => {
+  const b = e.target.closest('#sheet [data-act]');
+  if (b) { e.preventDefault(); act(b.dataset.act, b); }
+});
+document.addEventListener('submit', async (e) => {
+  if (e.target.id !== 'f-sell') return;
+  e.preventDefault();
+  const f = e.target;
+  const btn = f.querySelector('button[type=submit]'); btn.disabled = true;
+  try {
+    await authed('al_list_item', {
+      p_title: f.title.value.trim(),
+      p_details: f.details.value.trim(),
+      p_price: Number(f.price.value),
+    });
+    closeSheet();
+    toast('اتعرضت في السوق 🏷️');
+    await loadMarket(); render();
+  } catch (err) { toast(err.message, true); btn.disabled = false; }
+});
+
+window.addEventListener('hashchange', render);
+window.addEventListener('load', async () => {
+  if (S.token) {
+    try { await loadMe(); } catch (e) { }
+  }
+  render();
+});
