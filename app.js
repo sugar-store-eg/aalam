@@ -403,17 +403,17 @@ function viewWelcome() {
     <p>مدينة افتراضية صغيرة. كل واحد بفلوسه وشغله،<br>وكل قرار بيفرق.</p>
   </div>
   ${preview}
+  <div class="grid2" style="margin-top:16px">
+    <a class="btn primary" href="#/signup">افتح حساب</a>
+    <a class="btn ghost" href="#/login">عندي حساب</a>
+  </div>
   <div class="feat">
     <div class="f"><div class="i">🛍️</div><div class="x"><b>سوق بضمان</b>اعرض حاجتك أو اشتري من غيرك. الفلوس بتتحجز لحد ما تأكد إنك استلمت، والبايع بيدفع ٥٪ عمولة.</div></div>
     <div class="f"><div class="i">🗺️</div><div class="x"><b>ناس بتمشي على الخريطة</b>شوف مين فين، وابعتله «قابلني في المكان الفلاني».</div></div>
     <div class="f"><div class="i">🚕</div><div class="x"><b>مشي أو عربية</b>تمشي ببلاش وتاخد وقت، أو تدفع وتوصل أسرع. الفلوس بتفرق.</div></div>
     <div class="f"><div class="i">💰</div><div class="x"><b>فقير وغني</b>تبدأ برأس مال ويومية حسب شغلك، والشغل بيغيّر مستواك مع الوقت.</div></div>
   </div>
-  <div class="grid2" style="margin-top:6px">
-    <a class="btn primary" href="#/signup">افتح حساب</a>
-    <a class="btn ghost" href="#/login">عندي حساب</a>
-  </div>
-  <p class="tiny muted" style="text-align:center;margin-top:16px">فلوس عالم خيالية للعب بس — مفيش أي سحب لفلوس حقيقية.</p>`;
+  <p class="tiny muted" style="text-align:center;margin-top:14px">فلوس عالم خيالية للعب بس — مفيش أي سحب لفلوس حقيقية.</p>`;
 }
 
 function viewSignup() {
