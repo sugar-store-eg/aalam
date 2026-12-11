@@ -497,6 +497,7 @@ function viewMap() {
   if (!me) return viewWelcome();
   return `${header()}
   <div class="nowbar" id="nowbar"></div>
+  <div class="ambrow"><button class="ambbtn${AMB.on ? ' on' : ''}" data-act="amb-toggle">${AMB.on ? '🔊 الصوت المحيط شغال' : '🔈 شغّل صوت المكان'}</button></div>
   ${eventCard()}
   ${me.place === 'bar' ? `<div class="card barentry" data-act="bl-open">
     <div class="between"><div><div style="font-weight:800">السوق السودة</div>
@@ -994,6 +995,9 @@ async function act(name, el) {
       toast('دخلت ' + r.title + ' — نتيجتك ' + Math.round(r.score));
       await loadEvent();
       app().innerHTML = viewEvent(); bind();
+    } else if (name === 'amb-toggle') {
+      ambToggle();
+      app().innerHTML = viewMap(); bind(); paintMap();
     } else if (name === 'bl-buy' || name === 'bl-sell') {
       const key = el.dataset.key;
       const r = name === 'bl-buy'
@@ -1228,6 +1232,101 @@ function maybeIntro() {
   showIntro(0);
 }
 
+
+/* ---------------- الصوت المحيط ---------------- */
+const AMB = {
+  on: localStorage.getItem('aalam_amb') === 'on',
+  ctx: null, master: null, nodes: [], timer: null, place: null,
+};
+
+const AMB_PROFILES = {
+  bar:     { hum: 62,  humGain: 0.05, noise: 520,  q: 0.7,  noiseGain: 0.035, blip: [520, 780], every: 6500 },
+  cafe:    { hum: 90,  humGain: 0.02, noise: 900,  q: 0.5,  noiseGain: 0.05,  blip: [1200, 1600], every: 5200 },
+  hospital:{ hum: 120, humGain: 0.015, noise: 400, q: 1.2,  noiseGain: 0.02,  blip: [880, 880], every: 4200 },
+  market:  { hum: 110, humGain: 0.02, noise: 1400, q: 0.4,  noiseGain: 0.045, blip: [700, 900], every: 3800 },
+  police:  { hum: 70,  humGain: 0.03, noise: 300,  q: 1.0,  noiseGain: 0.02,  blip: [600, 600], every: 7000 },
+  airport: { hum: 85,  humGain: 0.02, noise: 700,  q: 0.6,  noiseGain: 0.04,  blip: [440, 660], every: 6000 },
+  default: { hum: 95,  humGain: 0.015, noise: 600, q: 0.6,  noiseGain: 0.025, blip: [500, 700], every: 8000 },
+};
+
+function ambStop() {
+  if (AMB.timer) { clearInterval(AMB.timer); AMB.timer = null; }
+  AMB.nodes.forEach((n) => { try { n.stop ? n.stop() : n.disconnect(); } catch (e) { } });
+  AMB.nodes = [];
+  if (AMB.master) { try { AMB.master.disconnect(); } catch (e) { } AMB.master = null; }
+  AMB.place = null;
+}
+
+function ambStart(place) {
+  const prof = AMB_PROFILES[place] || AMB_PROFILES.default;
+  try {
+    if (!AMB.ctx) AMB.ctx = new (window.AudioContext || window.webkitAudioContext)();
+    if (AMB.ctx.state === 'suspended') AMB.ctx.resume();
+  } catch (e) { return; }
+  ambStop();
+  const ctx = AMB.ctx;
+  const master = ctx.createGain();
+  master.gain.value = 0.9;
+  master.connect(ctx.destination);
+  AMB.master = master;
+
+  // طبقة تحت خفيفة
+  const osc = ctx.createOscillator();
+  osc.type = 'sine';
+  osc.frequency.value = prof.hum;
+  const og = ctx.createGain();
+  og.gain.value = prof.humGain;
+  osc.connect(og); og.connect(master);
+  osc.start();
+  AMB.nodes.push(osc, og);
+
+  // ضوضاء مفلترة
+  const len = ctx.sampleRate * 2;
+  const buf = ctx.createBuffer(1, len, ctx.sampleRate);
+  const d = buf.getChannelData(0);
+  let last = 0;
+  for (let i = 0; i < len; i++) { const w = Math.random() * 2 - 1; last = (last + 0.02 * w) / 1.02; d[i] = last * 3.5; }
+  const src = ctx.createBufferSource();
+  src.buffer = buf; src.loop = true;
+  const flt = ctx.createBiquadFilter();
+  flt.type = 'bandpass'; flt.frequency.value = prof.noise; flt.Q.value = prof.q;
+  const ng = ctx.createGain();
+  ng.gain.value = prof.noiseGain;
+  src.connect(flt); flt.connect(ng); ng.connect(master);
+  src.start();
+  AMB.nodes.push(src, flt, ng);
+
+  // نقرات متفرقة
+  AMB.timer = setInterval(() => {
+    if (!AMB.ctx || AMB.ctx.state !== 'running') return;
+    const f = prof.blip[Math.floor(Math.random() * prof.blip.length)] * (0.9 + Math.random() * 0.25);
+    const o = AMB.ctx.createOscillator();
+    o.type = 'triangle'; o.frequency.value = f;
+    const g = AMB.ctx.createGain();
+    const t = AMB.ctx.currentTime;
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.exponentialRampToValueAtTime(0.05, t + 0.02);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + 0.35);
+    o.connect(g); g.connect(AMB.master);
+    o.start(t); o.stop(t + 0.4);
+  }, prof.every);
+
+  AMB.place = place;
+}
+
+function ambSync(place) {
+  if (!AMB.on) { ambStop(); return; }
+  if (AMB.place === place && AMB.ctx && AMB.ctx.state === 'running') return;
+  ambStart(place);
+}
+
+function ambToggle() {
+  AMB.on = !AMB.on;
+  localStorage.setItem('aalam_amb', AMB.on ? 'on' : 'off');
+  if (AMB.on) { ambSync((S.me && S.me.place) || 'default'); toast('الصوت المحيط اتفتح'); }
+  else { ambStop(); toast('الصوت المحيط اتقفل'); }
+}
+
 function viewEvent() {
   const e = S.event;
   if (!e) return `${header()}<div class="empty">مفيش حدث</div>${nav()}`;
@@ -1376,6 +1475,7 @@ async function refreshMap() {
       } catch (e) { }
     }
     if (location.hash === '#/map' || location.hash === '' || location.hash === '#/') {
+      ambSync(r.me && r.me.place || 'default');
       paintMap();
       const cnt = document.getElementById('pcount');
       if (cnt) cnt.textContent = (S.players.length + 1) + ' في العالم';
