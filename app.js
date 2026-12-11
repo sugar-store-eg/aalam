@@ -30,6 +30,7 @@ const S = {
   event: null,
   eventRows: [],
   story: null,
+  voiceList: null,
   missions: [],
   mclaim: 0,
   streak: 0,
@@ -501,6 +502,11 @@ function viewMap() {
   <div class="ambrow"><button class="ambbtn${AMB.on ? ' on' : ''}" data-act="amb-toggle">${AMB.on ? '🔊 الصوت المحيط شغال' : '🔈 شغّل صوت المكان'}</button></div>
   ${eventCard()}
   ${viewStoryCards()}
+  <div class="card voiceentry" data-act="voice-open">
+    <div class="between"><div><div style="font-weight:800">🎙️ غرف الصوت</div>
+      <div class="tiny muted" style="margin-top:3px">اتكلم مع الناس بصوت متغيّر</div></div>
+      <span class="btn sm ghost">ادخل</span></div>
+  </div>
   ${me.place === 'tech' ? `<div class="card barentry techcard" data-act="tech-open">
     <div class="between"><div><div style="font-weight:800">مركز التكنولوجيا</div>
       <div class="tiny muted" style="margin-top:3px">وظايف تك · مشاريع بين اللاعبين</div></div>
@@ -1002,6 +1008,31 @@ async function act(name, el) {
       toast('دخلت ' + r.title + ' — نتيجتك ' + Math.round(r.score));
       await loadEvent();
       app().innerHTML = viewEvent(); bind();
+    } else if (name === 'voice-join') {
+      await voiceJoin(Number(id), el.dataset.name);
+      app().innerHTML = viewVoice(); bind();
+    } else if (name === 'voice-leave') {
+      await voiceLeave();
+      const r = await authed('al_voice_list', {});
+      S.voiceList = r; S.me = r.me;
+      app().innerHTML = viewVoice(); bind();
+    } else if (name === 'voice-mute') {
+      voiceSetMuted(!VOICE.muted);
+      app().innerHTML = viewVoice(); bind();
+    } else if (name === 'voice-preset') {
+      VOICE.preset = el.dataset.key;
+      localStorage.setItem('aalam_voice_preset', VOICE.preset);
+      if (VOICE.raw) {
+        const raw = VOICE.raw;
+        VOICE.out = voiceDisguise(raw);
+        Object.keys(VOICE.peers).forEach(async (k) => {
+          const pc = VOICE.peers[k];
+          const sender = pc.getSenders().find((sn) => sn.track && sn.track.kind === 'audio');
+          if (sender) await sender.replaceTrack(VOICE.out.getAudioTracks()[0]).catch(() => { });
+        });
+      }
+      toast('شكل الصوت بقى: ' + (VOICE_PRESETS[VOICE.preset] || {}).label);
+      app().innerHTML = viewVoice(); bind();
     } else if (name === 'story-choose') {
       const r = await authed('al_story_choose', { p_key: el.dataset.key, p_choice: Number(el.dataset.idx) });
       S.me = r.me;
@@ -1044,6 +1075,8 @@ async function act(name, el) {
       toast(name === 'bl-buy' ? 'اشتريت — الحرارة زادت' : 'بعت — الحرارة زادت');
       await loadBL();
       app().innerHTML = viewBL(); bind();
+    } else if (name === 'voice-open') {
+      location.hash = '#/voice';
     } else if (name === 'tech-open') {
       location.hash = '#/tech';
     } else if (name === 'bl-open') {
@@ -1498,6 +1531,229 @@ function viewStoryCards() {
   return d.cards.map(viewStoryCard).join('');
 }
 
+
+/* ---------------- غرف الصوت (مرحلة ١) ---------------- */
+const VOICE = {
+  room: null, name: '', myNo: null, members: [], peers: {}, ctx: null, raw: null, out: null,
+  after: 0, timer: null, muted: false, preset: localStorage.getItem('aalam_voice_preset') || 'robot',
+  status: 'idle', err: '',
+};
+
+const VOICE_PRESETS = {
+  robot:  { label: 'روبوت', ring: 42, depth: 0.85, band: 1500, q: 1.2, drive: 0.6 },
+  husky:  { label: 'أجش',   ring: 18, depth: 0.45, band: 600,  q: 0.8, drive: 1.4 },
+  alien:  { label: 'غريب',  ring: 95, depth: 1.0,  band: 2400, q: 2.0, drive: 0.9 },
+};
+
+function voiceCtx() {
+  if (!VOICE.ctx) VOICE.ctx = new (window.AudioContext || window.webkitAudioContext)();
+  if (VOICE.ctx.state === 'suspended') VOICE.ctx.resume();
+  return VOICE.ctx;
+}
+
+function voiceCurve(drive) {
+  const n = 1024, curve = new Float32Array(n), k = drive * 12;
+  for (let i = 0; i < n; i++) { const x = (i * 2) / n - 1; curve[i] = Math.tanh(x * k) / Math.tanh(k); }
+  return curve;
+}
+
+function voiceDisguise(rawStream) {
+  const ctx = voiceCtx();
+  const prof = VOICE_PRESETS[VOICE.preset] || VOICE_PRESETS.robot;
+  const src = ctx.createMediaStreamSource(rawStream);
+  const carrier = ctx.createGain(); carrier.gain.value = 0.6;
+  const ring = ctx.createOscillator(); ring.type = 'sine'; ring.frequency.value = prof.ring;
+  const modGain = ctx.createGain(); modGain.gain.value = prof.depth;
+  ring.connect(modGain); modGain.connect(carrier.gain); ring.start();
+
+  const shaper = ctx.createWaveShaper(); shaper.curve = voiceCurve(prof.drive);
+  const band = ctx.createBiquadFilter(); band.type = 'bandpass'; band.frequency.value = prof.band; band.Q.value = prof.q;
+  const dest = ctx.createMediaStreamDestination();
+
+  src.connect(carrier); carrier.connect(shaper); shaper.connect(band); band.connect(dest);
+  VOICE.chain = { ring, modGain, shaper, band, src, carrier };
+  return dest.stream;
+}
+
+function voiceSetMuted(m) {
+  VOICE.muted = m;
+  if (VOICE.raw) VOICE.raw.getAudioTracks().forEach((t) => { t.enabled = !m; });
+}
+
+function voicePeerFor(pid) {
+  const ctx = null;
+  const pc = new RTCPeerConnection({
+    iceServers: [
+      { urls: ['stun:stun.l.google.com:19302', 'stun:stun1.l.google.com:19302'] },
+      { urls: ['stun:stun.cloudflare.com:3478'] },
+    ],
+  });
+  VOICE.out.getAudioTracks().forEach((t) => pc.addTrack(t, VOICE.out));
+  pc.onicecandidate = (e) => {
+    if (e.candidate) authed('al_voice_send', { p_room: VOICE.room, p_to: pid, p_kind: 'ice', p_payload: JSON.stringify(e.candidate) }).catch(() => { });
+  };
+  pc.ontrack = (e) => {
+    let a = document.getElementById('v-audio-' + pid);
+    if (!a) {
+      a = document.createElement('audio');
+      a.id = 'v-audio-' + pid;
+      a.autoplay = true; a.style.display = 'none';
+      document.body.appendChild(a);
+    }
+    a.srcObject = e.streams[0];
+    a.play().catch(() => { });
+  };
+  pc.onconnectionstatechange = () => {
+    if (['failed', 'closed'].includes(pc.connectionState)) VOICE.err = 'الاتصال بواحد من الناس وقع';
+  };
+  VOICE.peers[pid] = pc;
+  return pc;
+}
+
+async function voiceOffer(pid) {
+  const pc = voicePeerFor(pid);
+  const offer = await pc.createOffer();
+  await pc.setLocalDescription(offer);
+  await authed('al_voice_send', { p_room: VOICE.room, p_to: pid, p_kind: 'offer', p_payload: JSON.stringify(offer) });
+}
+
+async function voicePollOnce() {
+  if (!VOICE.room) return;
+  const r = await authed('al_voice_poll', { p_room: VOICE.room, p_after: VOICE.after });
+  VOICE.members = r.members || [];
+  const ids = VOICE.members.map((m) => m.player_id);
+  // اتصالات جديدة
+  for (const m of VOICE.members) {
+    if (m.player_id === S.me.id) continue;
+    if (!VOICE.peers[m.player_id] && S.me.id < m.player_id) await voiceOffer(m.player_id);
+  }
+  // اتصالات اتقفلت
+  Object.keys(VOICE.peers).forEach((k) => {
+    if (!ids.includes(Number(k))) { try { VOICE.peers[k].close(); } catch (e) { } delete VOICE.peers[k]; }
+  });
+  for (const sig of (r.signals || [])) {
+    VOICE.after = Math.max(VOICE.after, sig.id);
+    try {
+      if (sig.kind === 'offer') {
+        const pc = VOICE.peers[sig.from] || voicePeerFor(sig.from);
+        await pc.setRemoteDescription(new RTCSessionDescription(JSON.parse(sig.payload)));
+        const ans = await pc.createAnswer();
+        await pc.setLocalDescription(ans);
+        await authed('al_voice_send', { p_room: VOICE.room, p_to: sig.from, p_kind: 'answer', p_payload: JSON.stringify(ans) });
+      } else if (sig.kind === 'answer') {
+        const pc = VOICE.peers[sig.from];
+        if (pc && pc.signalingState !== 'stable') await pc.setRemoteDescription(new RTCSessionDescription(JSON.parse(sig.payload)));
+      } else if (sig.kind === 'ice') {
+        const pc = VOICE.peers[sig.from];
+        if (pc) await pc.addIceCandidate(new RTCIceCandidate(JSON.parse(sig.payload))).catch(() => { });
+      }
+    } catch (e) { VOICE.err = 'مشكلة في توصيل الصوت'; }
+  }
+  if (location.hash.indexOf('#/voice') !== -1) {
+    const box = document.getElementById('vbox');
+    if (box) box.innerHTML = voiceRoomHTML();
+  }
+}
+
+async function voiceJoin(roomId, roomName) {
+  VOICE.status = 'loading'; VOICE.err = '';
+  try {
+    const r = await authed('al_voice_join', { p_room: roomId });
+    VOICE.room = roomId; VOICE.name = r.name || roomName || ''; VOICE.myNo = r.my_no;
+    VOICE.members = r.members || []; VOICE.after = 0; VOICE.peers = {};
+    VOICE.raw = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true }, video: false });
+    voiceSetMuted(VOICE.muted);
+    VOICE.out = voiceDisguise(VOICE.raw);
+    VOICE.status = 'on';
+    VOICE.timer = setInterval(() => voicePollOnce().catch(() => { }), 1200);
+    await voicePollOnce();
+  } catch (e) {
+    VOICE.status = 'error';
+    VOICE.err = (e && e.name === 'NotAllowedError')
+      ? 'المتصفح رفض المايك — لازم تسمح بالمايك الأول'
+      : (e && e.message) || 'مش عارف أفتح المايك';
+    if (VOICE.room) { try { await authed('al_voice_leave', { p_room: VOICE.room }); } catch (x) { } VOICE.room = null; }
+  }
+}
+
+async function voiceLeave() {
+  const room = VOICE.room;
+  voiceHardStop();
+  if (room) { try { await authed('al_voice_leave', { p_room: room }); } catch (e) { } }
+}
+
+function voiceHardStop() {
+  if (VOICE.timer) { clearInterval(VOICE.timer); VOICE.timer = null; }
+  Object.keys(VOICE.peers || {}).forEach((k) => { try { VOICE.peers[k].close(); } catch (e) { } });
+  VOICE.peers = {};
+  if (VOICE.raw) { VOICE.raw.getTracks().forEach((t) => t.stop()); VOICE.raw = null; }
+  if (VOICE.out) { VOICE.out.getTracks().forEach((t) => t.stop()); VOICE.out = null; }
+  document.querySelectorAll('audio[id^="v-audio-"]').forEach((a) => { try { a.srcObject = null; a.remove(); } catch (e) { } });
+  VOICE.room = null; VOICE.status = 'idle'; VOICE.after = 0;
+}
+
+function voiceRoomHTML() {
+  const me = S.me || {};
+  const others = (VOICE.members || []).filter((m) => m.player_id !== me.id);
+  return `<div class="card voice">
+    <div class="between"><div><div class="vtitle">${esc(VOICE.name || 'غرفة صوت')}</div>
+      <div class="tiny muted" style="margin-top:3px">انت «صوت ${VOICE.myNo}» · ${(VOICE.members || []).length}/4 في الغرفة</div></div>
+      <span class="pill ${VOICE.status === 'on' ? 't-ok' : 't-bad'}">${VOICE.status === 'on' ? 'شغال' : VOICE.status === 'loading' ? 'بيوصل…' : 'مقفول'}</span>
+    </div>
+    <div class="vpeople">
+      <span class="vchip me">صوت ${VOICE.myNo} (انت)</span>
+      ${others.map((m) => `<span class="vchip">صوت ${m.anon_no}</span>`).join('')}
+    </div>
+    ${VOICE.err ? `<div class="tiny red" style="margin-top:8px">${esc(VOICE.err)}</div>` : ''}
+    <div class="tiny muted" style="margin-top:10px">شكل صوتك</div>
+    <div class="segs" style="margin-top:6px">
+      ${Object.entries(VOICE_PRESETS).map(([k, v]) => `<button class="seg${VOICE.preset === k ? ' on' : ''}" data-act="voice-preset" data-key="${k}">${v.label}</button>`).join('')}
+    </div>
+    <div class="acts" style="margin-top:12px">
+      <button class="btn ${VOICE.muted ? 'primary' : 'ghost'}" data-act="voice-mute">${VOICE.muted ? 'افتح المايك' : 'اكتم صوتك'}</button>
+      <button class="btn ghost" data-act="voice-leave">اطلع من الغرفة</button>
+    </div>
+    <div class="tiny muted" style="margin-top:10px">الصوت بيتغيّر في متصفحك قبل ما يطلع. الناس بتسمع «صوت ${VOICE.myNo}» ومش بتشوف اسمك ولا شكلك.</div>
+  </div>`;
+}
+
+function viewVoice() {
+  const d = S.voiceList || { rooms: [] };
+  const rooms = d.rooms || [];
+  const here = (S.me || {}).place;
+  return `${header()}
+  <div class="sec-title"><h2>غرف الصوت</h2><span class="more">لحد ٤ أشخاص</span></div>
+  ${VOICE.room ? `<div id="vbox">${voiceRoomHTML()}</div>` : `
+  <div class="card">
+    <div style="font-weight:700;font-size:14px">افتح غرفة</div>
+    <div class="tiny muted" style="margin-top:4px">الغرفة بتتفتح في المكان اللي انت فيه دلوقتي (${esc(placeName(here))}).</div>
+    <form id="f-voice" style="margin-top:10px">
+      <input name="name" placeholder="اسم الغرفة (مثال: قعدة البار)" maxlength="40" required>
+      <button class="btn primary" type="submit" style="margin-top:10px;width:100%">افتح الغرفة</button>
+    </form>
+  </div>
+
+  <div class="sec-title"><h2>الغرف المفتوحة</h2><span class="more">${rooms.length}</span></div>
+  <div class="list">
+    ${rooms.length ? rooms.map((r) => `<div class="item">
+      <div class="grow"><div class="t">${esc(r.name)}</div>
+        <div class="tiny muted" style="margin-top:3px">${esc(placeName(r.place))} · ${r.count}/4 · فتحها ${esc(r.host)}</div></div>
+      ${r.count >= 4 ? '<span class="pill t-bad">كاملة</span>'
+        : `<button class="btn sm primary" data-act="voice-join" data-id="${r.id}" data-name="${esc(r.name)}">ادخل</button>`}
+    </div>`).join('') : '<div class="empty">مفيش غرف مفتوحة — افتح انت واحدة</div>'}
+  </div>
+  <div class="card" style="margin-top:14px">
+    <div style="font-weight:700">قبل ما تدخل</div>
+    <div class="tiny muted" style="margin-top:6px">الصوت مباشر بين الأجهزة، ومحتاج تسمح للمتصفح بالمايك. لو الشبكة عندك مش سامحة بالاتصال المباشر، الغرفة هتقولك بصراحة إن الصوت مش هيشتغل — استخدم الشات الكتابي في المكان.</div>
+  </div>`}
+  ${nav()}`;
+}
+
+function placeName(key) {
+  const p = (S.places || []).find((x) => x.key === key);
+  return p ? p.name : 'عالم';
+}
+
 function viewEvent() {
   const e = S.event;
   if (!e) return `${header()}<div class="empty">مفيش حدث</div>${nav()}`;
@@ -1687,6 +1943,7 @@ function stopLoops() {
 
 /* ---------------- router ---------------- */
 async function render() {
+  if (location.hash.indexOf('#/voice') === -1 && VOICE.room) { voiceLeave(); }
   const hash = location.hash || (S.token ? '#/map' : '#/welcome');
   const parts = hash.replace(/^#\//, '').split('/');
   const page = parts[0] || (S.token ? 'map' : 'welcome');
@@ -1780,6 +2037,14 @@ async function render() {
       app().innerHTML = viewTech(); bind();
       return;
     }
+    if (page === 'voice') {
+      if (!S.places || !S.places.length) { try { const m = await authed('al_map', {}); S.places = m.places || []; S.me = m.me; } catch (e) { } }
+      const r = await authed('al_voice_list', {});
+      S.me = r.me; S.voiceList = r;
+      app().innerHTML = viewVoice(); bind();
+      if (!VOICE.timer && VOICE.room) VOICE.timer = setInterval(() => voicePollOnce().catch(() => { }), 1200);
+      return;
+    }
     if (page === 'dms') {
       await loadDMs();
       app().innerHTML = viewDMs(); bind();
@@ -1829,6 +2094,17 @@ function bind() {
     }));
     su.addEventListener('submit', doSignup);
   }
+  const vf = root.querySelector('#f-voice');
+  if (vf) vf.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const b = vf.querySelector('button[type=submit]');
+    b.disabled = true;
+    try {
+      const r = await authed('al_voice_create', { p_name: vf.name.value.trim() });
+      await voiceJoin(r.id, vf.name.value.trim());
+      app().innerHTML = viewVoice(); bind();
+    } catch (err) { toast(err.message, true); b.disabled = false; }
+  });
   const pf = root.querySelector('#f-proj');
   if (pf) pf.addEventListener('submit', async (e) => {
     e.preventDefault();
