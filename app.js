@@ -1761,7 +1761,7 @@ function voiceRoomHTML() {
   return `<div class="card voice">
     <div class="between"><div><div class="vtitle">${esc(VOICE.name || 'غرفة صوت')}</div>
       <div class="tiny muted" style="margin-top:3px">انت «صوت ${VOICE.myNo}» · ${(VOICE.members || []).length}/4 في الغرفة</div></div>
-      <span class="pill ${VOICE.status === 'on' ? 't-ok' : 't-bad'}">${VOICE.status === 'on' ? 'شغال' : VOICE.status === 'loading' ? 'بيوصل…' : 'مقفول'}</span>
+      <span class="pill ${VOICE.err ? 't-bad' : VOICE.status === 'on' ? 't-ok' : 't-bad'}">${VOICE.err ? 'مش متصل' : VOICE.status === 'on' ? 'شغال' : VOICE.status === 'loading' ? 'بيوصل…' : 'مقفول'}</span>
     </div>
     <div class="vpeople">
       <span class="vchip me">صوت ${VOICE.myNo} (انت)</span>
