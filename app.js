@@ -1013,8 +1013,14 @@ async function act(name, el) {
       sheetVoiceConsent(Number(id), el.dataset.name);
     } else if (name === 'voice-consent-ok') {
       closeSheet();
+      if (el.dataset.code) S.voiceCode = el.dataset.code;
       await voiceJoin(Number(id), el.dataset.name);
       app().innerHTML = viewVoice(); bind();
+    } else if (name === 'voice-copy') {
+      const code = S.voiceCode || ((S.voiceList && (S.voiceList.rooms || []).find((r) => r.is_host) || {}).code) || '';
+      const link = location.origin + location.pathname + '?v=' + code + '#/voice';
+      try { await navigator.clipboard.writeText(link); toast('اتنسخ — ابعته للمجربين'); }
+      catch (e) { toast('انسخه من فوق', true); }
     } else if (name === 'voice-leave') {
       await voiceLeave();
       const r = await authed('al_voice_list', {});
@@ -1299,6 +1305,22 @@ function endIntro() {
   localStorage.setItem('aalam_onb', 'done');
   const el = document.getElementById('intro');
   if (el) el.remove();
+}
+
+function voiceDeepLink() {
+  const m = location.search.match(/[?&]v=([A-Za-z0-9]+)/);
+  if (!m || !S.token) return;
+  const code = m[1].toUpperCase();
+  if (sessionStorage.getItem('aalam_vdeep') === code) return;
+  sessionStorage.setItem('aalam_vdeep', code);
+  (async () => {
+    try {
+      const r = await authed('al_voice_join_code', { p_code: code });
+      S.voiceCode = code;
+      location.hash = '#/voice';
+      setTimeout(() => sheetVoiceConsent(r.room_id, r.name, code), 600);
+    } catch (e) { toast(e.message, true); }
+  })();
 }
 
 function maybeIntro() {
@@ -1726,7 +1748,7 @@ function voiceRoomHTML() {
   </div>`;
 }
 
-function sheetVoiceConsent(roomId, roomName) {
+function sheetVoiceConsent(roomId, roomName, code) {
   openSheet(`
     <h3>قبل ما تفتح المايك</h3>
     <div class="card" style="margin-top:10px;background:var(--panel2)">
@@ -1734,40 +1756,51 @@ function sheetVoiceConsent(roomId, roomName) {
     </div>
     <div class="tiny muted" style="margin-top:10px">لو مش مرتاح لكده، استخدم الشات الكتابي في المكان — كل حاجة تانية في عالم شغالة عادي.</div>
     <div class="acts">
-      <button class="btn primary" data-act="voice-consent-ok" data-id="${roomId}" data-name="${esc(roomName || '')}">فاهم، افتح المايك</button>
+      <button class="btn primary" data-act="voice-consent-ok" data-id="${roomId}" data-name="${esc(roomName || '')}" data-code="${esc(code || '')}">فاهم، افتح المايك</button>
       <button class="btn ghost" data-close="1">لأ، خليني كتابي</button>
     </div>`);
 }
 
 function viewVoice() {
   const d = S.voiceList || { rooms: [] };
-  const rooms = d.rooms || [];
-  const here = (S.me || {}).place;
+  const mine = (d.rooms || []);
+  const hostRoom = mine.find((r) => r.is_host);
+  const code = S.voiceCode || (hostRoom && hostRoom.code) || '';
+  const link = code ? (location.origin + location.pathname + '?v=' + code + '#/voice') : '';
   return `${header()}
-  <div class="sec-title"><h2>غرف الصوت</h2><span class="more">لحد ٤ أشخاص</span></div>
+  <div class="sec-title"><h2>غرف الصوت</h2><span class="more">نسخة تجريبية بدعوة</span></div>
+
   ${VOICE.room ? `<div id="vbox">${voiceRoomHTML()}</div>` : `
   <div class="card">
-    <div style="font-weight:700;font-size:14px">افتح غرفة</div>
-    <div class="tiny muted" style="margin-top:4px">الغرفة بتتفتح في المكان اللي انت فيه دلوقتي (${esc(placeName(here))}).</div>
-    <form id="f-voice" style="margin-top:10px">
-      <input name="name" placeholder="اسم الغرفة (مثال: قعدة البار)" maxlength="40" required>
-      <button class="btn primary" type="submit" style="margin-top:10px;width:100%">افتح الغرفة</button>
+    <div style="font-weight:700;font-size:14px">عندك كود غرفة؟</div>
+    <div class="tiny muted" style="margin-top:4px">الدخول بالكود بس — الغرف مش ظاهرة لحد.</div>
+    <form id="f-vcode" style="margin-top:10px">
+      <input name="code" placeholder="الكود (٦ حروف)" maxlength="8" style="text-transform:uppercase" required>
+      <button class="btn primary" type="submit" style="margin-top:10px;width:100%">ادخل الغرفة</button>
     </form>
   </div>
 
-  <div class="sec-title"><h2>الغرف المفتوحة</h2><span class="more">${rooms.length}</span></div>
-  <div class="list">
-    ${rooms.length ? rooms.map((r) => `<div class="item">
-      <div class="grow"><div class="t">${esc(r.name)}</div>
-        <div class="tiny muted" style="margin-top:3px">${esc(placeName(r.place))} · ${r.count}/4 · فتحها ${esc(r.host)}</div></div>
-      ${r.count >= 4 ? '<span class="pill t-bad">كاملة</span>'
-        : `<button class="btn sm primary" data-act="voice-join" data-id="${r.id}" data-name="${esc(r.name)}">ادخل</button>`}
-    </div>`).join('') : '<div class="empty">مفيش غرف مفتوحة — افتح انت واحدة</div>'}
-  </div>
+  ${hostRoom ? `<div class="card" style="margin-top:12px">
+    <div class="between"><div><div style="font-weight:700">غرفتك مفتوحة</div>
+      <div class="tiny muted" style="margin-top:3px">${esc(hostRoom.name)} · ${hostRoom.count}/4</div></div>
+      <span class="pill t-ok">${esc(hostRoom.code || '')}</span></div>
+    <div class="tiny muted" style="margin-top:10px">ابعت اللينك ده للمجربين:</div>
+    <div class="vlink">${esc(link)}</div>
+    <button class="btn ghost sm" data-act="voice-copy" style="margin-top:8px">انسخ اللينك</button>
+    <div class="tiny muted" style="margin-top:8px">أي حد عنده الكود يقدر يدخل (لحد ٤). اقفل الغرفة لما تخلص.</div>
+  </div>` : `<div class="card" style="margin-top:12px">
+    <div style="font-weight:700;font-size:14px">افتح غرفة للمجربين</div>
+    <div class="tiny muted" style="margin-top:4px">بتتفتح في المكان اللي انت فيه، وبتدخلها بالكود أو اللينك بس.</div>
+    <form id="f-voice" style="margin-top:10px">
+      <input name="name" placeholder="اسم الغرفة" maxlength="40" required>
+      <button class="btn primary" type="submit" style="margin-top:10px;width:100%">افتح الغرفة</button>
+    </form>
+  </div>`}
+
   <div class="card" style="margin-top:14px">
     <div style="font-weight:700">اقرا ده الأول</div>
     <div class="tiny" style="margin-top:6px;line-height:1.9">ده <b>تغيير صوت واسم مستعار، مش إخفاء هوية</b>. الصوت بيمشي مباشر بين الأجهزة، يعني اللي معاك في الغرفة ممكن يشوف عنوان الشبكة بتاعك بأدوات بسيطة. مفيش سيرفر وسيط يخبي العنوان (ده محتاج خدمة بفلوس).</div>
-    <div class="tiny muted" style="margin-top:8px">لو ده مش مناسب ليك، استخدم الشات الكتابي. المايك مش بيفتح غير لما تدوس «فاهم، افتح المايك» بنفسك، وبين قفل أول ما تخرج.</div>
+    <div class="tiny muted" style="margin-top:8px">المايك مش بيفتح غير لما تدوس «فاهم، افتح المايك» بنفسك، وبيقف أول ما تخرج. الغرف الصوتية للتجربة بس — الغرف العامة كتابية.</div>
   </div>`}
   ${nav()}`;
 }
@@ -1999,6 +2032,7 @@ async function render() {
       app().innerHTML = viewMap(); bind();
       paintMap();
       setTimeout(maybeIntro, 400);
+      setTimeout(voiceDeepLink, 900);
       S.mapTimer = setInterval(refreshMap, 5000);
       S.paintTimer = setInterval(paintMap, 900);
       return;
@@ -2117,6 +2151,19 @@ function bind() {
     }));
     su.addEventListener('submit', doSignup);
   }
+  const vc = root.querySelector('#f-vcode');
+  if (vc) vc.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const b = vc.querySelector('button[type=submit]');
+    b.disabled = true;
+    try {
+      const code = vc.code.value.trim().toUpperCase();
+      const r = await authed('al_voice_join_code', { p_code: code });
+      S.voiceCode = code;
+      sheetVoiceConsent(r.room_id, r.name, code);
+      b.disabled = false;
+    } catch (err) { toast(err.message, true); b.disabled = false; }
+  });
   const vf = root.querySelector('#f-voice');
   if (vf) vf.addEventListener('submit', async (e) => {
     e.preventDefault();
@@ -2124,6 +2171,7 @@ function bind() {
     b.disabled = true;
     try {
       const r = await authed('al_voice_create', { p_name: vf.name.value.trim() });
+      S.voiceCode = r.code;
       await voiceJoin(r.id, vf.name.value.trim());
       app().innerHTML = viewVoice(); bind();
     } catch (err) { toast(err.message, true); b.disabled = false; }
