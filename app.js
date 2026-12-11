@@ -47,7 +47,12 @@ const $ = (sel) => document.querySelector(sel);
 const app = () => $('#app');
 const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const fmt = (n) => Number(n || 0).toLocaleString('en-US', { maximumFractionDigits: 2 });
-const money = (n) => fmt(n) + ' ج.م';
+let CUR = { name: 'z', symbol: 'z', name_ar: 'زد', per_egp: 1 };
+const money = (n) => fmt(n) + ' ' + CUR.symbol;
+const egp = (n) => fmt(n) + ' ج.م';
+async function loadCurrency() {
+  try { const c = await authed('al_currency_state', {}); if (c && c.symbol) CUR = c; } catch (e) { }
+}
 const clock = (d) => new Date(d).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
 const dayMonth = (d) => new Date(d).toLocaleDateString('ar-EG', { day: 'numeric', month: 'short' });
 const when = (d) => {
@@ -444,7 +449,7 @@ async function settleDeeds() {
     if (ev.length) {
       S.me = r.me || S.me;
       const e0 = ev[0];
-      toast(e0.title + (e0.money ? ' · ' + (e0.money > 0 ? '+' : '') + fmt(Math.round(e0.money)) + ' ج.م' : ''));
+      toast(e0.title + (e0.money ? ' · ' + (e0.money > 0 ? '+' : '') + money(Math.round(e0.money)) : ''));
     }
   } catch (e) { }
 }
@@ -826,8 +831,15 @@ function viewBank() {
   return `${header()}
   <div class="card" style="text-align:center">
     <div class="small muted">رصيدك في البنك</div>
-    <div class="bal">${fmt(me.balance)}<small>ج.م</small></div>
+    <div class="bal">${fmt(me.balance)}<small>${esc(CUR.symbol)}</small></div>
     <div class="tiny muted">${esc(me.job_title || '')} · ${pin(me.tier)}</div>
+    <div class="divider"></div>
+    <div class="between"><span class="muted small">سعر الصرف</span><b>1 ${esc(CUR.symbol)} = ${egp(CUR.per_egp || 1)}</b></div>
+    <div class="tiny muted" style="margin-top:6px">${esc(CUR.symbol)} هي عملة عالم — بتتكسب من الشغل والبيع، ومفيش حد بيطبعها.</div>
+    ${S.totals ? `<div class="divider"></div>
+      <div class="between"><span class="muted small">داخل عليك</span><b class="amt-pos">+${fmt(S.totals.in)}</b></div>
+      <div class="between" style="margin-top:6px"><span class="muted small">خرج منك</span><b class="amt-neg">−${fmt(S.totals.out)}</b></div>
+      <div class="between" style="margin-top:6px"><span class="muted small">عدد الحركات</span><b>${fmt(S.totals.count)}</b></div>` : ''}
   </div>
   <div class="sec-title"><h2>تحويل فلوس</h2></div>
   <form id="f-transfer" class="card form">
@@ -842,8 +854,10 @@ function viewBank() {
   <div class="sec-title"><h2>سلفة من البنك</h2><span class="more">${S.loan ? 'عندك سلفة مفتوحة' : 'حدك ' + money(S.loanLimit || 0)}</span></div>
   <div class="card">
     ${S.loan ? `<div class="between"><div><div style="font-weight:700">سلفة ${money(S.loan.principal)}</div>
-        <div class="tiny muted">تسدد ${money(S.loan.due_amount)} · آخر ميعاد ${dayMonth(S.loan.due_at)}</div></div>
-        <button class="btn sm primary" data-act="repay">سدّد</button></div>`
+        <div class="tiny muted">إجمالي ${money(S.loan.due_amount)} · القسط ${money(S.loan.instalment_amount)}</div>
+        <div class="tiny muted">دفعت ${S.loan.paid_instalments || 0} من ${S.loan.instalments || 3} · الجاي ${dayMonth(S.loan.due_at)}</div></div>
+        <button class="btn sm primary" data-act="repay">سدّد قسط</button></div>
+      <div class="lvlbar" style="margin-top:10px"><i style="width:${Math.round(((S.loan.paid_instalments || 0) / (S.loan.instalments || 3)) * 100)}%"></i></div>`
       : `<div class="tiny muted" style="margin-bottom:8px">الحد بيزيد مع يوميتك وسمعتك. الفايدة ١٠٪، وميعاد السداد ٣ أيام — لو اتأخرت سمعتك بتقع وبتتشهر.</div>
       <form id="f-loan" class="form">
         <div class="row" style="gap:8px"><input name="amount" inputmode="decimal" type="number" min="1" placeholder="المبلغ" required style="flex:1">
@@ -1123,7 +1137,7 @@ function viewPlace(key) {
       <div style="height:100%;width:${Math.min(100, Math.round(me.hunger || 0))}%;background:linear-gradient(90deg,#d9a06a,#e8bd68)"></div>
     </div>
     <p class="tiny muted" style="margin:10px 0 0">لما الجوع يخلص، صحتك بتضعف ومبتقدرش تشتغل كويس.</p>
-    <button class="btn primary" style="margin-top:12px" data-act="eat">☕ اقعد وكل · 30 ج.م</button>
+    <button class="btn primary" style="margin-top:12px" data-act="eat">☕ اقعد وكل · ${money(30)}</button>
   </div>` : ''}
   ${key === 'hospital' ? `<div class="card" style="margin-top:12px">
     <div class="between"><span class="muted small">صحتك</span><b>${Math.round(me.health || 0)}/100</b></div>
@@ -1236,7 +1250,7 @@ function sheetSell() {
       <input name="title" required maxlength="40" placeholder="مثال: موبايل مستعمل">
       <label>تفاصيل (اختياري)</label>
       <textarea name="details" rows="2" maxlength="140" placeholder="حالة، لون، أي حاجة تفيد"></textarea>
-      <label>السعر (ج.م)</label>
+      <label>السعر (${esc(CUR.symbol)})</label>
       <input name="price" required inputmode="decimal" type="number" step="1" min="1" placeholder="0">
       <button class="btn primary" type="submit" style="margin-top:14px">انشر في السوق</button>
     </form>`);
@@ -1302,7 +1316,7 @@ async function act(name, el) {
     } else if (name === 'mission-claim') {
       const r = await authed('al_mission_claim', { p_kind: el.dataset.kind });
       S.me = r.me;
-      toast('خدت ' + fmt(r.reward) + ' ج.م على المهمة');
+      toast('خدت ' + money(r.reward) + ' على المهمة');
       await loadMissions();
       app().innerHTML = viewMap(); bind(); paintMap();
     } else if (name === 'event-open') {
@@ -1419,7 +1433,7 @@ async function act(name, el) {
     } else if (name === 'proj-deliver') {
       const r = await authed('al_proj_deliver', { p_id: Number(id) });
       S.me = r.me;
-      toast('اتسلم — نزلك ' + fmt(r.net) + ' ج.م بعد العمولة');
+      toast('اتسلم — نزلك ' + money(r.net) + ' بعد العمولة');
       await loadTech();
       app().innerHTML = viewTech(); bind();
     } else if (name === 'proj-cancel') {
@@ -1535,9 +1549,9 @@ async function act(name, el) {
       toast('شكرًا — سمعته بقت ' + r.seller_rep + '/100');
       await loadOrders(); render();
     } else if (name === 'repay') {
-      const r = await authed('al_repay', {});
+      const r = await authed('al_loan_pay', {});
       S.me = r.me;
-      toast('سدّدت السلفة، سمعتك زادت');
+      toast(r.closed ? 'سدّدت السلفة كلها — سمعتك زادت' : 'دفعت قسط ' + money(r.paid));
       await loadBank(); render();
     } else if (name === 'work') {
       const r = await authed('al_work', {});
@@ -1607,7 +1621,7 @@ function missionsHTML() {
       <div class="mtop">
         <div class="mtitle">${esc(m.title)}</div>
         ${m.claimed ? '<span class="pill t-ok">اتاخدت</span>'
-          : m.done ? `<button class="btn sm primary" data-act="mission-claim" data-kind="${esc(m.kind)}">خد ${fmt(m.reward)} ج.م</button>`
+          : m.done ? `<button class="btn sm primary" data-act="mission-claim" data-kind="${esc(m.kind)}">خد ${money(m.reward)}</button>`
           : `<span class="tiny muted">${m.progress}/${m.target}</span>`}
       </div>
       <div class="tiny muted mblurb">${esc(m.blurb)}</div>
@@ -1621,7 +1635,7 @@ function missionsHTML() {
 
 /* ---------------- أول ٣ دقايق ---------------- */
 const INTRO = [
-  { icon: '🌍', title: 'أهلاً في عالم', body: 'ده عالم صغير، وانت واحد من الناس اللي فيه.<br>عندك <b>١٠٠٠ ج.م</b> وشغل بسيط.<br>الصبح شغل، وبالليل قرارات.' },
+  { icon: '🌍', title: 'أهلاً في عالم', body: 'ده عالم صغير، وانت واحد من الناس اللي فيه.<br>عندك <b>${money(1000)}</b> وشغل بسيط.<br>الصبح شغل، وبالليل قرارات.' },
   { icon: '🗺️', title: 'دي خريطتك', body: 'دوس على أي مكان في الخريطة تروحه.<br><b>مشي ببلاش</b> بس بياخد وقت، أو <b>تاكسي بفلوس</b>.<br>في كل مكان ناس بتتكلم، وحاجات بتحصل.' },
   { icon: '💼', title: 'تكسب إزاي', body: 'اشتغل في ميعادك، بيع في السوق (عمولة ٥٪ على البايع)، واعمل صفقات مع الناس.<br><b>كل قرار وراه تمن:</b> فلوس، صحتك، سمعتك… أو حبس.' },
   { icon: '🌙', title: 'دلوقتي دورك', body: '٣ مهام مستنياك النهاردة،<br>وكل يوم <b>٩ بالليل</b> فيه حدث والناس كلها بتلعب.<br>اللي بيقرر بسرعة وبذكاء بياخد أكتر.' },
@@ -1832,7 +1846,7 @@ function viewTech() {
       <input name="title" placeholder="اسم المشروع (مثال: صفحة هبوط لمطعم)" maxlength="60" required>
       <input name="brief" placeholder="تفاصيل قصيرة" maxlength="140">
       <div class="row" style="gap:8px;margin-top:10px;align-items:flex-end">
-        <div style="flex:1"><div class="tiny muted" style="margin-bottom:2px">الميزانية (ج.م)</div>
+        <div style="flex:1"><div class="tiny muted" style="margin-bottom:2px">الميزانية (${esc(CUR.symbol)})</div>
           <input name="budget" type="number" min="10" step="10" placeholder="300" required style="margin-top:0"></div>
         <div style="flex:1"><div class="tiny muted" style="margin-bottom:2px">التسليم في (ساعات)</div>
           <input name="hours" type="number" min="1" max="72" value="6" required style="margin-top:0"></div>
@@ -1895,7 +1909,7 @@ function viewStoryCard(c) {
            <div class="tiny muted">اللي حصل</div>
            <div style="margin-top:4px">${esc(out.note || '')}</div>
            <div class="row" style="gap:6px;margin-top:8px;flex-wrap:wrap">
-             ${delta(Number(out.money || 0), 'ج.م')}${delta(Number(out.health || 0), 'صحة')}
+             ${delta(Number(out.money || 0), CUR.symbol)}${delta(Number(out.health || 0), 'صحة')}
              ${delta(Number(out.rep || 0), 'سمعة')}${delta(Number(out.heat || 0), 'حرارة')}
            </div>
          </div>`
@@ -2547,9 +2561,10 @@ async function loadMarket() {
   S.me = r.me; S.listings = r.listings || []; S.feed = r.feed || [];
 }
 async function loadBank() {
-  const [r, l] = await Promise.all([authed('al_ledger', {}), authed('al_loan_info', {})]);
-  S.me = r.me; S.ledger = r.rows || [];
-  S.loanLimit = l.limit; S.loan = l.loan;
+  const [r, b] = await Promise.all([authed('al_ledger', {}), authed('al_bank_state', {})]);
+  S.me = b.me || r.me; S.ledger = r.rows || [];
+  S.loanLimit = b.limit; S.loan = b.loan; S.totals = b.totals || { in: 0, out: 0, count: 0 };
+  if (b.currency && b.currency.symbol) CUR = b.currency;
 }
 async function loadOrders() {
   const r = await authed('al_orders', {});
@@ -2599,6 +2614,7 @@ async function render() {
       try { await loadStory(); } catch (e) { }
       try { await loadAway(); } catch (e) { }
       try { await loadHome(); } catch (e) { }
+      try { await loadCurrency(); } catch (e) { }
       try { await loadWorship(); } catch (e) { }
       try { await settleDeeds(); } catch (e) { }
       if (!S.me) { app().innerHTML = viewWelcome(); bind(); return; }
@@ -2617,6 +2633,7 @@ async function render() {
       return;
     }
     if (page === 'bank') {
+      await loadCurrency();
       await loadBank();
       app().innerHTML = viewBank(); bind();
       return;
