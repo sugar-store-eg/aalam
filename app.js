@@ -659,7 +659,7 @@ function kuttabCard() {
     ${k.studied_today
       ? `<button class="btn ghost" style="margin-top:12px" disabled>${ic('check')} حضرت الحلقة النهارده — تعالى بكرة</button>`
       : k.faith
-        ? `<button class="btn primary" style="margin-top:12px" data-act="study">${ic('book', 18)} احضر ${esc(k.study_name || 'الحلقة')} · سمعة +${(k.reward || {}).rep || 2}</button>`
+        ? `<button class="btn primary" style="margin-top:12px" data-act="study">${ic('book', 18)} احضر ${esc(k.study_name || 'الحلقة')} · ${money(10)} · سمعة +${(k.reward || {}).rep || 2}</button>`
         : `<button class="btn primary" style="margin-top:12px" data-act="faith-sheet">اختار مسارك الأول</button>`}
     ${k.streak ? `<div class="tiny gold" style="margin-top:8px">${ic('flame')} ${k.streak} يوم ورا يوم · حضرت ${k.total} حلقة</div>` : (k.total ? `<div class="tiny muted" style="margin-top:8px">حضرت ${k.total} حلقة قبل كده</div>` : '')}
   </div>`;
