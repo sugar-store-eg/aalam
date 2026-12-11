@@ -334,3 +334,9 @@ button.item:active{transform:scale(.995)}
 .mbar{height:5px;border-radius:4px;background:rgba(255,255,255,.08);margin-top:7px;overflow:hidden;width:100%;max-width:190px}
 .mbar i{display:block;height:100%;background:linear-gradient(90deg,#e8bd68,#f0d79b);border-radius:4px;transition:width .4s}
 .mend{flex:none;display:flex;align-items:center;min-height:30px}
+
+/* ---- level + certs ---- */
+.lvlbar{height:7px;border-radius:4px;background:var(--panel3);margin-top:8px;overflow:hidden}
+.lvlbar i{display:block;height:100%;background:linear-gradient(90deg,#e8bd68,#f4e0b0);border-radius:4px;transition:width .5s}
+.certs{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
+.cert{font-size:11px;padding:5px 9px;border-radius:999px;border:1px solid rgba(232,189,104,.35);background:rgba(232,189,104,.08);color:#f0d79b}
