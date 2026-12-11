@@ -20,6 +20,8 @@ const S = {
   paintTimer: null,
   meTimer: null,
   seenInvite: 0,
+  crimes: [],
+  notices: [],
 };
 
 /* ---------------- helpers ---------------- */
@@ -128,6 +130,9 @@ function header() {
     <div class="brand"><span class="dot"></span>عالم</div>
     <div class="spacer"></div>
     ${m ? `<div class="chip">رصيدك <span class="amt" id="mechip">${money(m.balance)}</span></div>
+    <button class="iconbtn" data-nav="#/notices" aria-label="الإشعارات">
+      <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 8v4l2.5 2"/></svg>
+    </button>
     <button class="iconbtn" data-nav="#/invites" aria-label="الدعوات">
       <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M18 8a6 6 0 1 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.7 21a2 2 0 0 1-3.4 0"/></svg>
       ${S.invites ? `<span class="badge">${S.invites}</span>` : ''}
@@ -669,6 +674,19 @@ function viewInvites() {
   ${nav()}`;
 }
 
+function viewNotices() {
+  const icon = (k) => (k === 'crime' ? '🚨' : k === 'money' ? '💰' : k === 'job' ? '💼' : '🔔');
+  return `${header()}
+  <div class="sec-title"><h2>الإشعارات</h2><span class="more">آخر اللي حصل معاك</span></div>
+  <div class="list">
+    ${S.notices.length ? S.notices.map((n) => `<div class="item">
+      <div class="av">${icon(n.kind)}</div>
+      <div class="grow"><div class="t" style="white-space:normal">${esc(n.text)}</div><div class="s">${when(n.created_at)}</div></div>
+    </div>`).join('') : `<div class="empty"><span class="em">🔔</span>مفيش إشعارات لسه</div>`}
+  </div>
+  ${nav()}`;
+}
+
 function viewPlace(key) {
   const p = S.places.find((x) => x.key === key);
   if (!p) return viewMap();
@@ -693,6 +711,33 @@ function viewPlace(key) {
     </div>
     ${!p.live ? `<div class="divider"></div><div class="between"><span class="small">المكان ده لسه مش شغال</span><span class="pill">قريبًا</span></div>` : ''}
   </div>
+
+  ${key === 'cafe' ? `<div class="card" style="margin-top:12px">
+    <div class="between"><span class="muted small">جوعك</span><b>${Math.round(me.hunger || 0)}٪</b></div>
+    <div style="height:8px;border-radius:5px;background:var(--panel3);margin-top:8px;overflow:hidden">
+      <div style="height:100%;width:${Math.min(100, Math.round(me.hunger || 0))}%;background:linear-gradient(90deg,#d9a06a,#e8bd68)"></div>
+    </div>
+    <p class="tiny muted" style="margin:10px 0 0">لما الجوع يخلص، صحتك بتضعف ومبتقدرش تشتغل كويس.</p>
+    <button class="btn primary" style="margin-top:12px" data-act="eat">☕ اقعد وكل · 30 ج.م</button>
+  </div>` : ''}
+  ${key === 'hospital' ? `<div class="card" style="margin-top:12px">
+    <div class="between"><span class="muted small">صحتك</span><b>${Math.round(me.health || 0)}/100</b></div>
+    <div style="height:8px;border-radius:5px;background:var(--panel3);margin-top:8px;overflow:hidden">
+      <div style="height:100%;width:${Math.min(100, Math.round(me.health || 0))}%;background:linear-gradient(90deg,#ef8484,#e8bd68)"></div>
+    </div>
+    ${(me.health || 0) >= 100
+      ? '<button class="btn ghost" style="margin-top:12px" disabled>صحتك كاملة — مش محتاج دكتور</button>'
+      : `<button class="btn primary" style="margin-top:12px" data-act="treat">🏥 اتعالج · ${money(Math.round((100 - (me.health || 0)) * 4 + 50))}</button>`}
+  </div>` : ''}
+  ${key === 'police' ? `<div class="sec-title"><h2>بلاغات آخر نص ساعة</h2><span class="more">${me.job === 'police' ? 'شغلك: اقبض على الحرامي' : ''}</span></div>
+  <div class="list">
+    ${S.crimes.length ? S.crimes.map((c) => `<div class="item">
+      <div class="av">${c.arrested ? '🔒' : c.success ? '🚨' : '💢'}</div>
+      <div class="grow"><div class="t">${esc(c.thief_name)} ${c.success ? 'سرق ' + esc(c.victim_name || '') : 'حاول يسرق ' + esc(c.victim_name || '')}</div>
+        <div class="s">${c.success ? money(c.amount) + ' · ' : ''}${when(c.created_at)}${c.arrested ? ' · اتقبض عليه' : ''}</div></div>
+      ${me.job === 'police' && !c.arrested ? `<button class="btn sm red" data-act="arrest" data-id="${c.id}">اقبض عليه</button>` : ''}
+    </div>`).join('') : `<div class="empty"><span class="em">🛡️</span>مفيش بلاغات — البلد هادية</div>`}
+  </div>` : ''}
 
   <div class="sec-title"><h2>الناس هنا</h2><span class="more">${here.length ? here.length + ' واحد' : ''}</span></div>
   <div class="list">
@@ -756,6 +801,8 @@ function sheetPlayer(id) {
     <div class="small muted">تحب تعزمه تقابلك فين؟</div>
     <div class="acts">
       ${live.map((x) => `<button class="btn ghost" data-act="invite" data-player="${p.id}" data-place="${esc(x.key)}">${x.icon} قابلني في ${esc(PLACE_SHORT[x.key] || x.name)}</button>`).join('')}
+      ${S.me && S.me.place === p.place && !p.moving_to && S.me.id !== p.id && S.me.health >= 40
+        ? `<button class="btn red" data-act="rob" data-player="${p.id}">😈 حاول تسرقه</button>` : ''}
       <button class="btn" data-close="1">إلغاء</button>
     </div>`);
 }
@@ -798,7 +845,29 @@ function sheetBuy(id) {
 async function act(name, el) {
   const id = el.dataset.id, place = el.dataset.place, mode = el.dataset.mode, player = el.dataset.player;
   try {
-    if (name === 'place-sheet') {
+    if (name === 'eat') {
+      const r = await authed('al_eat', {});
+      S.me = r.me;
+      toast('أكلت وارتاح — جوعك اتظبط');
+      render();
+    } else if (name === 'treat') {
+      const r = await authed('al_treat', {});
+      S.me = r.me;
+      toast('اتعالجت — صحتك رجعت ١٠٠');
+      render();
+    } else if (name === 'arrest') {
+      const r = await authed('al_arrest', { p_crime_id: Number(id) });
+      S.me = r.me;
+      toast('قبضت عليه — خدت ' + money(r.reward));
+      await loadCrimes(); render();
+    } else if (name === 'rob') {
+      const r = await authed('al_rob', { p_target_id: Number(player) });
+      S.me = r.me;
+      closeSheet();
+      if (r.ok) toast('نجحت — خدت ' + money(r.amount) + ' 😈');
+      else toast('فشلت والراجل شافك — صحتك وسمعتك نزلوا', true);
+      if (location.hash !== '#/map') location.hash = '#/map'; else { await refreshMap(); paintMap(); }
+    } else if (name === 'place-sheet') {
       sheetPlace(place);
     } else if (name === 'travel') {
       closeSheet();
@@ -881,6 +950,17 @@ async function loadMe() {
   S.me = r.me;
   if (r.invites_pending > S.invites && S.invites !== 0) toast('عندك دعوة جديدة ✉️');
   S.invites = Number(r.invites_pending || 0);
+}
+
+async function loadCrimes() {
+  const r = await authed('al_crimes_here', {});
+  S.me = r.me;
+  S.crimes = r.crimes || [];
+}
+async function loadNotices() {
+  const r = await authed('al_notices_list', {});
+  S.me = r.me;
+  S.notices = r.notices || [];
 }
 
 async function refreshMap() {
@@ -1002,8 +1082,15 @@ async function render() {
       app().innerHTML = viewInvites(); bind();
       return;
     }
+    if (page === 'notices') {
+      await loadNotices();
+      app().innerHTML = viewNotices(); bind();
+      return;
+    }
     if (page === 'place') {
       if (!S.places.length) await refreshMap();
+      await loadMe();
+      if (parts[1] === 'police') await loadCrimes();
       app().innerHTML = viewPlace(parts[1]); bind();
       return;
     }
