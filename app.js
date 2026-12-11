@@ -300,23 +300,48 @@ function playerXY(pl) {
 
 function mapSVG() {
   const me = S.me;
-  const mePos = me ? playerXY(me) : null;
+  const moving = [];
+  const byPlace = {};
+  const add = (pl, isMe) => {
+    if (pl.moving_to) { moving.push(Object.assign({}, pl, { isMe })); return; }
+    (byPlace[pl.place] = byPlace[pl.place] || []).push(Object.assign({}, pl, { isMe }));
+  };
+  if (me) add(me, true);
+  S.players.forEach((pl) => add(pl, false));
+
   const places = S.places.map(placeArt).join('');
 
-  const others = S.players.map((pl) => {
+  const clusters = Object.entries(byPlace).map(([key, list]) => {
+    const p = placePos(key);
+    if (!p) return '';
+    const sorted = list.slice().sort((a, b) => (b.isMe ? 1 : 0) - (a.isMe ? 1 : 0));
+    const shown = sorted.slice(0, 4);
+    const extra = sorted.length - shown.length;
+    const step = 6.6;
+    return shown.map((pl, i) => {
+      const x = p.x + (i - (shown.length - 1) / 2) * step;
+      const y = p.y + 14.2;
+      return `<g class="pl" data-player="${pl.isMe ? '' : pl.id}" style="cursor:pointer">
+        ${avatarGroup(pl.id, x, y, pl.isMe ? 6.6 : 5.8, pl.isMe ? '#e8bd68' : null)}
+        <text x="${x}" y="${y + 5.2}" text-anchor="middle" font-size="2.4" fill="${pl.isMe ? '#f0c469' : '#a8bacb'}" font-weight="600"
+          stroke="#080b10" stroke-width=".9" paint-order="stroke" font-family="inherit">${pl.isMe ? 'أنت' : esc(pl.name || '')}</text>
+      </g>`;
+    }).join('') + (extra > 0 ? `<text x="${p.x + 12}" y="${p.y + 16}" font-size="2.6" fill="#8296aa" font-family="inherit">+${extra}</text>` : '');
+  }).join('');
+
+  const movers = moving.map((pl) => {
     const xy = playerXY(pl);
-    const nm = esc(pl.name || '');
     const path = xy.moving ? `<path d="M${xy.a.x} ${xy.a.y} Q ${(xy.a.x + xy.b.x) / 2 + 1.6} ${(xy.a.y + xy.b.y) / 2 - 4} ${xy.b.x} ${xy.b.y}"
-        fill="none" stroke="#2f4356" stroke-width=".45" stroke-dasharray="1.4 1.8" opacity=".8"/>` : '';
-    return `${path}<g class="pl" data-player="${pl.id}" style="cursor:pointer">
-      ${avatarGroup(pl.id, xy.x, xy.y, 6, null)}
-      <text x="${xy.x}" y="${xy.y + 5.9}" text-anchor="middle" font-size="2.5" fill="#b9c8d7" font-weight="600"
-        stroke="#080b10" stroke-width="1" paint-order="stroke" font-family="inherit">${nm}</text>
-      ${xy.moving ? `<text x="${xy.x}" y="${xy.y - 4.4}" text-anchor="middle" font-size="3.2" font-family="inherit">${pl.move_mode === 'taxi' ? '🚕' : '🚶'}</text>` : ''}
+        fill="none" stroke="${pl.isMe ? '#e8bd68' : '#2f4356'}" stroke-width=".45" stroke-dasharray="1.4 1.8" opacity=".7"/>` : '';
+    return `${path}<g class="pl" data-player="${pl.isMe ? '' : pl.id}" style="cursor:pointer">
+      ${avatarGroup(pl.id, xy.x, xy.y, pl.isMe ? 6.6 : 5.8, pl.isMe ? '#e8bd68' : null)}
+      <text x="${xy.x}" y="${xy.y + 5.2}" text-anchor="middle" font-size="2.4" fill="${pl.isMe ? '#f0c469' : '#a8bacb'}" font-weight="600"
+        stroke="#080b10" stroke-width=".9" paint-order="stroke" font-family="inherit">${pl.isMe ? 'أنت' : esc(pl.name || '')}</text>
+      <text x="${xy.x}" y="${xy.y - 4.6}" text-anchor="middle" font-size="3.2" font-family="inherit">${pl.move_mode === 'taxi' ? '🚕' : '🚶'}</text>
     </g>`;
   }).join('');
 
-  return `<svg viewBox="0 0 100 148" role="img" aria-label="خريطة عالم">
+  return `<svg viewBox="0 0 100 152" role="img" aria-label="خريطة عالم">
     <defs>
       <linearGradient id="ground" x1="0" y1="0" x2="0" y2="1">
         <stop offset="0" stop-color="#0a1017"/><stop offset="1" stop-color="#070b10"/>
@@ -325,23 +350,15 @@ function mapSVG() {
         <stop offset="0" stop-color="#132030" stop-opacity=".75"/><stop offset="1" stop-color="#080b10" stop-opacity="0"/>
       </radialGradient>
     </defs>
-    <rect width="100" height="148" fill="url(#ground)"/>
-    <rect width="100" height="148" fill="url(#glow)"/>
+    <rect width="100" height="152" fill="url(#ground)"/>
+    <rect width="100" height="152" fill="url(#glow)"/>
     ${cityBlocks()}
     ${trees()}
     ${river()}
     ${roads()}
     ${places}
-    ${others}
-    ${mePos ? `<g class="pme">
-      <circle class="ring" cx="${mePos.x}" cy="${mePos.y}" r="4.2"/>
-      ${mePos.moving ? `<path d="M${mePos.a.x} ${mePos.a.y} Q ${(mePos.a.x + mePos.b.x) / 2 + 1.6} ${(mePos.a.y + mePos.b.y) / 2 - 4} ${mePos.b.x} ${mePos.b.y}"
-        fill="none" stroke="#e6b95f" stroke-width=".5" stroke-dasharray="1.4 1.6" opacity=".55"/>` : ''}
-      ${avatarGroup(me.id, mePos.x, mePos.y, 7, '#e6b95f')}
-      <text x="${mePos.x}" y="${mePos.y + 6.6}" text-anchor="middle" font-size="2.7" fill="#f0c469" font-weight="700"
-        stroke="#080b10" stroke-width="1" paint-order="stroke" font-family="inherit">أنت</text>
-      ${mePos.moving ? `<text x="${mePos.x}" y="${mePos.y - 5}" text-anchor="middle" font-size="3.4" font-family="inherit">${me.move_mode === 'taxi' ? '🚕' : '🚶'}</text>` : ''}
-    </g>` : ''}
+    ${clusters}
+    ${movers}
   </svg>`;
 }
 
