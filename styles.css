@@ -426,3 +426,9 @@ button.item:active{transform:scale(.995)}
 .vdot{width:8px;height:8px;border-radius:50%;background:#e86a6a;display:inline-block;animation:vpulse 1s infinite}
 @keyframes vpulse{0%,100%{opacity:1}50%{opacity:.35}}
 .vnote audio{height:34px;margin-top:6px;max-width:210px;display:block}
+
+
+/* ---- voice note bubble layout ---- */
+.chat-row:has(.vnote){display:block}
+.chat-row .vnote{margin-top:4px}
+.vnote audio{width:100%;max-width:240px}
