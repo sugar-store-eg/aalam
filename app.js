@@ -499,6 +499,11 @@ function viewMap() {
   <div class="nowbar" id="nowbar"></div>
   <div class="ambrow"><button class="ambbtn${AMB.on ? ' on' : ''}" data-act="amb-toggle">${AMB.on ? '🔊 الصوت المحيط شغال' : '🔈 شغّل صوت المكان'}</button></div>
   ${eventCard()}
+  ${me.place === 'tech' ? `<div class="card barentry techcard" data-act="tech-open">
+    <div class="between"><div><div style="font-weight:800">مركز التكنولوجيا</div>
+      <div class="tiny muted" style="margin-top:3px">وظايف تك · مشاريع بين اللاعبين</div></div>
+      <span class="btn sm ghost">ادخل</span></div>
+  </div>` : ''}
   ${me.place === 'bar' ? `<div class="card barentry" data-act="bl-open">
     <div class="between"><div><div style="font-weight:800">السوق السودة</div>
       <div class="tiny muted" style="margin-top:3px">بضاعة ممنوعة · سعر أعلى · خطر أعلى</div></div>
@@ -995,6 +1000,30 @@ async function act(name, el) {
       toast('دخلت ' + r.title + ' — نتيجتك ' + Math.round(r.score));
       await loadEvent();
       app().innerHTML = viewEvent(); bind();
+    } else if (name === 'tech-join') {
+      const r = await authed('al_job_change', { p_job: el.dataset.key });
+      S.me = r.me;
+      toast('بقيت ' + r.job + ' 💻');
+      await loadTech();
+      app().innerHTML = viewTech(); bind();
+    } else if (name === 'proj-take') {
+      const r = await authed('al_proj_take', { p_id: Number(id) });
+      S.me = r.me;
+      toast('خدت المشروع — سلّمه في المعاد');
+      await loadTech();
+      app().innerHTML = viewTech(); bind();
+    } else if (name === 'proj-deliver') {
+      const r = await authed('al_proj_deliver', { p_id: Number(id) });
+      S.me = r.me;
+      toast('اتسلم — نزلك ' + fmt(r.net) + ' ج.م بعد العمولة');
+      await loadTech();
+      app().innerHTML = viewTech(); bind();
+    } else if (name === 'proj-cancel') {
+      const r = await authed('al_proj_cancel', { p_id: Number(id) });
+      S.me = r.me;
+      toast('اتلغى ورجعتلك الفلوس');
+      await loadTech();
+      app().innerHTML = viewTech(); bind();
     } else if (name === 'amb-toggle') {
       ambToggle();
       app().innerHTML = viewMap(); bind(); paintMap();
@@ -1007,6 +1036,8 @@ async function act(name, el) {
       toast(name === 'bl-buy' ? 'اشتريت — الحرارة زادت' : 'بعت — الحرارة زادت');
       await loadBL();
       app().innerHTML = viewBL(); bind();
+    } else if (name === 'tech-open') {
+      location.hash = '#/tech';
     } else if (name === 'bl-open') {
       location.hash = '#/bl';
     } else if (name === 'board') {
@@ -1051,6 +1082,7 @@ async function act(name, el) {
       const key = place;
       if (key === 'market') location.hash = '#/market';
       else if (key === 'bank') location.hash = '#/bank';
+      else if (key === 'tech') location.hash = '#/tech';
       else location.hash = '#/place/' + key;
     } else if (name === 'invite') {
       await authed('al_invite', { p_to_id: Number(player), p_place: place, p_note: '' });
@@ -1325,6 +1357,94 @@ function ambToggle() {
   localStorage.setItem('aalam_amb', AMB.on ? 'on' : 'off');
   if (AMB.on) { ambSync((S.me && S.me.place) || 'default'); toast('الصوت المحيط اتفتح'); }
   else { ambStop(); toast('الصوت المحيط اتقفل'); }
+}
+
+
+/* ---------------- مركز التكنولوجيا ---------------- */
+async function loadTech() {
+  if (!S.jobs) S.jobs = await api('al_jobs_list');
+  const r = await authed('al_proj_list', {});
+  S.me = r.me;
+  S.proj = r;
+}
+
+function techJobsHTML() {
+  const lv = (S.me.level || {}).level || 1;
+  const jobs = (S.jobs || []).filter((j) => j.track === 'tech');
+  return `<div class="list">${jobs.map((j) => {
+    const ok = lv >= j.min_level;
+    const mine = S.me.job === j.key;
+    return `<div class="item">
+      <div class="grow">
+        <div class="t">${esc(j.title)}</div>
+        <div class="tiny muted" style="margin-top:3px">${money(j.daily_income)}/يوم · شغل ${hourLabel(j.shift_start)}–${hourLabel(j.shift_end)}</div>
+        <div class="tiny ${ok ? 'muted' : 'red'}" style="margin-top:3px">${ok ? 'مستواك يكفي' : 'محتاج مستوى ' + j.min_level + ' (انت ' + lv + ')'}</div>
+      </div>
+      ${mine ? '<span class="pill t-ok">شغلك</span>'
+        : `<button class="btn sm ${ok ? 'primary' : 'ghost'}" data-act="tech-join" data-key="${esc(j.key)}" ${ok ? '' : 'disabled'}>اتوظف</button>`}
+    </div>`;
+  }).join('')}</div>`;
+}
+
+function viewTech() {
+  const d = S.proj || {};
+  const here = !!d.here;
+  const open = d.open || [], taken = d.taken || [], posted = d.posted || [];
+  return `${header()}
+  <div class="sec-title"><h2>مركز التكنولوجيا</h2><span class="more">شغل · مشاريع · ناس</span></div>
+
+  ${!here ? `<div class="card"><div style="font-weight:700">انت مش هنا</div>
+    <div class="tiny muted" style="margin-top:6px">لازم تروح «مركز التكنولوجيا» من الخريطة الأول.</div></div>` : ''}
+
+  <div class="card" style="margin-top:12px">
+    <div class="between"><b style="font-size:15px">مسار التكنولوجيا</b><span class="tiny muted">كل وظيفة ليها مستوى</span></div>
+    <div style="margin-top:10px">${techJobsHTML()}</div>
+    <div class="tiny muted" style="margin-top:10px">تغيير الشغل بينزّل سمعتك نقطتين — الشغل مش لعبة.</div>
+  </div>
+
+  <div class="sec-title"><h2>مشاريع بين اللاعبين</h2><span class="more">الفلوس في الضمان</span></div>
+
+  ${here ? `<div class="card">
+    <div style="font-weight:700;font-size:14px">انشر مشروع</div>
+    <form id="f-proj" style="margin-top:10px">
+      <input name="title" placeholder="اسم المشروع (مثال: صفحة هبوط لمطعم)" maxlength="60" required>
+      <input name="brief" placeholder="تفاصيل قصيرة" maxlength="140">
+      <div class="row" style="gap:8px;margin-top:8px">
+        <input name="budget" type="number" min="10" step="10" placeholder="الميزانية" required>
+        <input name="hours" type="number" min="1" max="72" placeholder="كام ساعة" value="6" required>
+      </div>
+      <button class="btn primary" type="submit" style="margin-top:10px;width:100%">انشر وادفع من الضمان</button>
+    </form>
+    <div class="tiny muted" style="margin-top:8px">الفلوس بتتحجز من رصيدك، وبتتنقل للمنفذ لما يسلّم — ناقص ٣٪ عمولة.</div>
+  </div>` : ''}
+
+  <div class="sec-title"><h2>مشاريع مفتوحة</h2><span class="more">${open.length}</span></div>
+  <div class="list">
+    ${open.length ? open.map((pr) => `<div class="item">
+      <div class="grow">
+        <div class="t">${esc(pr.title)}${pr.mine ? ' <span class="tiny muted">(بتاعك)</span>' : ''}</div>
+        ${pr.brief ? `<div class="tiny muted" style="margin-top:3px">${esc(pr.brief)}</div>` : ''}
+        <div class="tiny" style="margin-top:4px"><span class="gold">${money(pr.budget)}</span> <span class="muted">· ${esc(pr.owner)} · فاضل ${pr.hours_left} ساعة</span></div>
+      </div>
+      ${pr.mine ? '' : `<button class="btn sm primary" data-act="proj-take" data-id="${pr.id}">خده</button>`}
+    </div>`).join('') : '<div class="empty">مفيش مشاريع مفتوحة دلوقتي</div>'}
+  </div>
+
+  ${taken.length ? `<div class="sec-title"><h2>شغال عليه</h2></div>
+  <div class="list">${taken.map((pr) => `<div class="item">
+    <div class="grow"><div class="t">${esc(pr.title)}</div>
+      <div class="tiny muted" style="margin-top:3px">من ${esc(pr.owner)} · ${money(pr.budget)} · فاضل ${pr.hours_left} ساعة</div></div>
+    <button class="btn sm primary" data-act="proj-deliver" data-id="${pr.id}">سلّمه</button>
+  </div>`).join('')}</div>` : ''}
+
+  ${posted.length ? `<div class="sec-title"><h2>مشاريعي اللي نشرتها</h2></div>
+  <div class="list">${posted.map((pr) => `<div class="item">
+    <div class="grow"><div class="t">${esc(pr.title)}</div>
+      <div class="tiny muted" style="margin-top:3px">${money(pr.budget)} · ${pr.status === 'taken' ? 'شغال عليه ' + esc(pr.taker || '') : 'مستني حد ياخده'}</div></div>
+    <button class="btn sm ghost" data-act="proj-cancel" data-id="${pr.id}">الغي</button>
+  </div>`).join('')}</div>` : ''}
+
+  ${nav()}`;
 }
 
 function viewEvent() {
@@ -1603,6 +1723,11 @@ async function render() {
       app().innerHTML = viewBL(); bind();
       return;
     }
+    if (page === 'tech') {
+      await loadTech();
+      app().innerHTML = viewTech(); bind();
+      return;
+    }
     if (page === 'dms') {
       await loadDMs();
       app().innerHTML = viewDMs(); bind();
@@ -1652,6 +1777,22 @@ function bind() {
     }));
     su.addEventListener('submit', doSignup);
   }
+  const pf = root.querySelector('#f-proj');
+  if (pf) pf.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const b = pf.querySelector('button[type=submit]');
+    b.disabled = true;
+    try {
+      const r = await authed('al_proj_post', {
+        p_title: pf.title.value.trim(), p_brief: pf.brief.value.trim(),
+        p_budget: Number(pf.budget.value), p_hours: Number(pf.hours.value) || 6,
+      });
+      S.me = r.me;
+      toast('المشروع اتنشر والفلوس اتحجزت');
+      await loadTech();
+      app().innerHTML = viewTech(); bind();
+    } catch (err) { toast(err.message, true); b.disabled = false; }
+  });
   const ch = root.querySelector('#f-chat');
   if (ch) ch.addEventListener('submit', async (e) => {
     e.preventDefault();
