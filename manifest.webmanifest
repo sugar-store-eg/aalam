@@ -1,0 +1,14 @@
+{
+  "name": "عالم",
+  "short_name": "عالم",
+  "description": "مدينة افتراضية: سوق، بنك، شغل، وناس بتمشي على الخريطة.",
+  "lang": "ar",
+  "dir": "rtl",
+  "start_url": "./",
+  "display": "standalone",
+  "background_color": "#080b10",
+  "theme_color": "#080b10",
+  "icons": [
+    { "src": "icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }
+  ]
+}
