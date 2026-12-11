@@ -32,6 +32,7 @@ const S = {
   story: null,
   voiceList: null,
   away: null,
+  home: null,
   missions: [],
   mclaim: 0,
   streak: 0,
@@ -502,6 +503,7 @@ function viewMap() {
   <div class="nowbar" id="nowbar"></div>
   <div class="ambrow"><button class="ambbtn${AMB.on ? ' on' : ''}" data-act="amb-toggle">${AMB.on ? '🔊 الصوت المحيط شغال' : '🔈 شغّل صوت المكان'}</button></div>
   ${eventCard()}
+  ${(S.home && (S.home.late || S.home.homeless)) ? homeCard() : ''}
   ${awayCard()}
   ${viewStoryCards()}
   ${VOICE_LIVE ? `<div class="card voiceentry" data-act="voice-open">
@@ -666,6 +668,8 @@ function viewMe() {
       ${certs.length ? `<div class="certs">${certs.map((c) => `<span class="cert">🏅 ${esc(c.cert)}</span>`).join('')}</div>` : ''}`;
     })()}
   </div>
+
+  ${homeCard()}
 
   <div class="sec-title"><h2>الشغل</h2><span class="more">شغلك من ${hourLabel(me.shift_start)} لـ ${hourLabel(me.shift_end)}</span></div>
   <div class="card">
@@ -1010,6 +1014,12 @@ async function act(name, el) {
       toast('دخلت ' + r.title + ' — نتيجتك ' + Math.round(r.score));
       await loadEvent();
       app().innerHTML = viewEvent(); bind();
+    } else if (name === 'home-pay') {
+      const r = await authed('al_home_pay', {});
+      S.me = r.me;
+      toast('اتسدد — البيت في أمان لحد ' + String(r.paid_until).slice(0, 10));
+      await loadHome();
+      render();
     } else if (name === 'away-close') {
       S.away = null;
       app().innerHTML = viewMap(); bind(); paintMap();
@@ -1885,6 +1895,31 @@ function awayCard() {
   </div>`;
 }
 
+
+/* ---------------- البيت ---------------- */
+async function loadHome() {
+  const r = await authed('al_home_state', {});
+  S.me = r.me;
+  S.home = r;
+}
+
+function homeCard() {
+  const h = S.home;
+  if (!h) return '';
+  const late = h.late;
+  return `<div class="card home${late ? ' late' : ''}">
+    <div class="between"><div><div style="font-weight:800;font-size:14.5px">${h.homeless ? 'مفيش سقف فوق دماغك' : 'بيتك'}</div>
+      <div class="tiny muted" style="margin-top:3px">إيجار ${money(h.rent)} كل شهر</div></div>
+      <span class="pill ${h.homeless ? 't-bad' : late ? 't-bad' : 't-ok'}">${h.homeless ? 'خسرت البيت' : late ? 'متأخر' : 'منتظم'}</span></div>
+    <div class="between" style="margin-top:10px">
+      <span class="muted small">${late ? 'المتأخرات' : 'مدفوع لحد'}</span>
+      <b class="${late ? 'red' : ''}">${late ? money(h.owed) : esc(String(h.paid_until).slice(0, 10))}</b>
+    </div>
+    ${late ? `<div class="tiny muted" style="margin-top:6px">متأخر ${h.strikes} مرة من ٣. كل يوم تأخير بينزّل سمعتك وصحتك — وبعد ٣ مرات تخسر البيت.</div>` : `<div class="tiny muted" style="margin-top:6px">فاضل ${h.days_left} يوم على المعاد.</div>`}
+    <button class="btn ${late ? 'primary' : 'ghost'}" data-act="home-pay" style="margin-top:10px;width:100%">${late ? 'سدد المتأخرات (' + money(h.owed) + ')' : 'سدد الشهر (' + money(h.rent) + ')'}</button>
+  </div>`;
+}
+
 function viewEvent() {
   const e = S.event;
   if (!e) return `${header()}<div class="empty">مفيش حدث</div>${nav()}`;
@@ -2104,6 +2139,7 @@ async function render() {
       try { await loadMissions(); } catch (e) { }
       try { await loadStory(); } catch (e) { }
       try { await loadAway(); } catch (e) { }
+      try { await loadHome(); } catch (e) { }
       if (!S.me) { app().innerHTML = viewWelcome(); bind(); return; }
       app().innerHTML = viewMap(); bind();
       paintMap();
@@ -2131,6 +2167,7 @@ async function render() {
     }
     if (page === 'me') {
       await loadMe();
+      try { await loadHome(); } catch (e) { }
       app().innerHTML = viewMe(); bind();
       S.meTimer = setInterval(async () => {
         try {
