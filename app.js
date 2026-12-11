@@ -1409,9 +1409,11 @@ function viewTech() {
     <form id="f-proj" style="margin-top:10px">
       <input name="title" placeholder="اسم المشروع (مثال: صفحة هبوط لمطعم)" maxlength="60" required>
       <input name="brief" placeholder="تفاصيل قصيرة" maxlength="140">
-      <div class="row" style="gap:8px;margin-top:8px">
-        <input name="budget" type="number" min="10" step="10" placeholder="الميزانية" required>
-        <input name="hours" type="number" min="1" max="72" placeholder="كام ساعة" value="6" required>
+      <div class="row" style="gap:8px;margin-top:10px;align-items:flex-end">
+        <div style="flex:1"><div class="tiny muted" style="margin-bottom:2px">الميزانية (ج.م)</div>
+          <input name="budget" type="number" min="10" step="10" placeholder="300" required style="margin-top:0"></div>
+        <div style="flex:1"><div class="tiny muted" style="margin-bottom:2px">التسليم في (ساعات)</div>
+          <input name="hours" type="number" min="1" max="72" value="6" required style="margin-top:0"></div>
       </div>
       <button class="btn primary" type="submit" style="margin-top:10px;width:100%">انشر وادفع من الضمان</button>
     </form>
