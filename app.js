@@ -994,6 +994,17 @@ async function act(name, el) {
       toast('دخلت ' + r.title + ' — نتيجتك ' + Math.round(r.score));
       await loadEvent();
       app().innerHTML = viewEvent(); bind();
+    } else if (name === 'bl-buy' || name === 'bl-sell') {
+      const key = el.dataset.key;
+      const r = name === 'bl-buy'
+        ? await authed('al_bl_buy', { p_item: key, p_qty: 1 })
+        : await authed('al_bl_sell', { p_item: key, p_qty: 1 });
+      S.me = r.me;
+      toast(name === 'bl-buy' ? 'اشتريت — الحرارة زادت' : 'بعت — الحرارة زادت');
+      await loadBL();
+      app().innerHTML = viewBL(); bind();
+    } else if (name === 'bl-open') {
+      location.hash = '#/bl';
     } else if (name === 'board') {
       await loadBoard(el.dataset.kind);
       app().innerHTML = viewBoard(); bind();
