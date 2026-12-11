@@ -22,6 +22,9 @@ const S = {
   seenInvite: 0,
   crimes: [],
   notices: [],
+  chat: [],
+  dms: [],
+  chatTimer: null,
 };
 
 /* ---------------- helpers ---------------- */
@@ -639,6 +642,8 @@ function viewMe() {
 
   <div class="sec-title"><h2>حاجاتك</h2></div>
   <div class="list">
+    <a class="item" href="#/dms"><div class="av">💬</div><div class="grow"><div class="t">الرسايل</div><div class="s">كلام بينك وبين الناس</div></div><div class="end muted">›</div></a>
+    <a class="item" href="#/notices"><div class="av">🔔</div><div class="grow"><div class="t">الإشعارات</div><div class="s">اللي حصل معاك</div></div><div class="end muted">›</div></a>
     <a class="item" href="#/invites"><div class="av">✉️</div><div class="grow"><div class="t">الدعوات</div><div class="s">${S.invites ? S.invites + ' دعوة مستنية ردك' : 'مفيش دعوات جديدة'}</div></div><div class="end muted">›</div></a>
     <a class="item" href="#/orders"><div class="av">📦</div><div class="grow"><div class="t">طلباتي</div><div class="s">ضمان وشرا وبيع</div></div><div class="end muted">›</div></a>
     <a class="item" href="#/bank"><div class="av">🧾</div><div class="grow"><div class="t">سجل الحركات</div><div class="s">مين دفع لمين وإمتى</div></div><div class="end muted">›</div></a>
@@ -671,6 +676,19 @@ function viewInvites() {
       <div class="grow"><div class="t">${esc(i.to_name)}</div><div class="s">${esc(i.place_name)} · ${when(i.created_at)}</div></div>
       <div class="end tiny ${i.status === 'accepted' ? 'green' : i.status === 'pending' ? 'muted' : 'red'}">${i.status === 'accepted' ? 'وافق' : i.status === 'pending' ? 'مستنية' : 'رفض'}</div></div>`).join('')}
   </div>` : ''}
+  ${nav()}`;
+}
+
+function viewDMs() {
+  return `${header()}
+  <div class="sec-title"><h2>الرسايل</h2><span class="more">${S.dmUnread ? S.dmUnread + ' جديدة' : 'كلام بينك وبين الناس'}</span></div>
+  <div class="list">
+    ${S.dms.length ? S.dms.map((t) => `<button class="item" data-act="dm" data-player="${t.id}">
+      <div class="av" style="width:38px;height:38px;border-radius:50%;overflow:hidden;background:none">${avatarSVG(t.id, 38)}</div>
+      <div class="grow"><div class="t">${esc(t.name)}</div><div class="s">${esc(t.last || '')}</div></div>
+      <div class="end">${t.unread ? `<span class="badge">${t.unread}</span>` : `<span class="tiny muted">${when(t.last_at)}</span>`}</div>
+    </button>`).join('') : `<div class="empty"><span class="em">💬</span>مفيش رسايل لسه — دوس على أي حد في الخريطة وابعتله</div>`}
+  </div>
   ${nav()}`;
 }
 
@@ -747,6 +765,15 @@ function viewPlace(key) {
       <div class="end muted">›</div></div>`).join('') : `<div class="empty"><span class="em">🫥</span>مفيش حد هنا دلوقتي</div>`}
   </div>
 
+  <div class="sec-title"><h2>كلام المكان</h2><span class="more">اللي هنا بس يسمع</span></div>
+  <div class="card">
+    <div id="chatbox" class="chatbox">${chatHTML()}</div>
+    <form id="f-chat" class="chatform">
+      <input name="body" placeholder="اتكلم مع اللي في المكان…" maxlength="240" autocomplete="off">
+      <button class="btn sm primary" type="submit">ابعت</button>
+    </form>
+  </div>
+
   <div class="sec-title"><h2>روح فين؟</h2><span class="more">امشي ببلاش أو اطلب عربية</span></div>
   <div class="list">
     ${travel.map(({ x, walkS, fare }) => `<button class="item" data-act="place-sheet" data-place="${esc(x.key)}">
@@ -801,6 +828,7 @@ function sheetPlayer(id) {
     <div class="small muted">تحب تعزمه تقابلك فين؟</div>
     <div class="acts">
       ${live.map((x) => `<button class="btn ghost" data-act="invite" data-player="${p.id}" data-place="${esc(x.key)}">${x.icon} قابلني في ${esc(PLACE_SHORT[x.key] || x.name)}</button>`).join('')}
+      ${S.me && S.me.id !== p.id ? `<button class="btn ghost" data-act="dm" data-player="${p.id}">💬 ابعتله رسالة</button>` : ''}
       ${S.me && S.me.place === p.place && !p.moving_to && S.me.id !== p.id && S.me.health >= 40
         ? `<button class="btn red" data-act="rob" data-player="${p.id}">😈 حاول تسرقه</button>` : ''}
       <button class="btn" data-close="1">إلغاء</button>
@@ -845,7 +873,10 @@ function sheetBuy(id) {
 async function act(name, el) {
   const id = el.dataset.id, place = el.dataset.place, mode = el.dataset.mode, player = el.dataset.player;
   try {
-    if (name === 'eat') {
+    if (name === 'dm') {
+      closeSheet();
+      await sheetDM(player);
+    } else if (name === 'eat') {
       const r = await authed('al_eat', {});
       S.me = r.me;
       toast('أكلت وارتاح — جوعك اتظبط');
@@ -952,6 +983,61 @@ async function loadMe() {
   S.invites = Number(r.invites_pending || 0);
 }
 
+async function loadChat() {
+  const r = await authed('al_chat_list', {});
+  S.me = r.me;
+  S.chat = r.messages || [];
+}
+async function loadDMs() {
+  const r = await authed('al_dm_threads', {});
+  S.me = r.me;
+  S.dms = r.threads || [];
+  S.dmUnread = Number(r.unread || 0);
+}
+
+function chatHTML() {
+  if (!S.chat.length) return '<div class="empty tiny" style="padding:14px">لسه محدش اتكلم — ابدأ انت</div>';
+  return S.chat.map((m) => `<div class="chat-row${S.me && m.player_id === S.me.id ? ' mine' : ''}">
+    <b>${esc(m.name)}</b><span>${esc(m.body)}</span><i>${clock(m.created_at)}</i></div>`).join('');
+}
+
+async function sheetDM(id) {
+  const r = await authed('al_dm_list', { p_other_id: Number(id) });
+  S.me = r.me;
+  const o = r.other;
+  const body = (msgs) => msgs.length
+    ? msgs.map((m) => `<div class="chat-row${m.mine ? ' mine' : ''}"><span>${esc(m.body)}</span><i>${clock(m.created_at)}</i></div>`).join('')
+    : '<div class="empty tiny" style="padding:14px">مفيش رسايل — ابدأ انت</div>';
+  openSheet(`
+    <div class="row" style="margin-bottom:10px">
+      <div class="av" style="width:44px;height:44px;border-radius:50%;overflow:hidden;background:none">${avatarSVG(o.id, 44)}</div>
+      <div class="grow"><h3>${esc(o.name)}</h3><div class="tiny muted">${esc(o.job || '')}</div></div>
+    </div>
+    <div id="dmbox" class="chatbox">${body(r.messages || [])}</div>
+    <form id="f-dm" class="chatform" data-other="${o.id}">
+      <input name="body" placeholder="اكتب رسالة…" maxlength="400" autocomplete="off">
+      <button class="btn sm primary" type="submit">ابعت</button>
+    </form>`);
+  const f = document.querySelector('#f-dm');
+  f.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const v = f.body.value.trim();
+    if (!v) return;
+    const b = f.querySelector('button'); b.disabled = true;
+    try {
+      await authed('al_dm_send', { p_to_id: Number(f.dataset.other), p_body: v });
+      f.body.value = '';
+      const again = await authed('al_dm_list', { p_other_id: Number(f.dataset.other) });
+      S.me = again.me;
+      document.querySelector('#dmbox').innerHTML = body(again.messages || []);
+      document.querySelector('#dmbox').scrollTop = 1e6;
+      toast('اتبعتت');
+    } catch (err) { toast(err.message, true); }
+    b.disabled = false;
+  });
+  document.querySelector('#dmbox').scrollTop = 1e6;
+}
+
 async function loadCrimes() {
   const r = await authed('al_crimes_here', {});
   S.me = r.me;
@@ -1007,8 +1093,8 @@ async function loadInvites() {
 }
 
 function stopLoops() {
-  clearInterval(S.mapTimer); clearInterval(S.paintTimer); clearInterval(S.meTimer);
-  S.mapTimer = S.paintTimer = S.meTimer = null;
+  clearInterval(S.mapTimer); clearInterval(S.paintTimer); clearInterval(S.meTimer); clearInterval(S.chatTimer);
+  S.mapTimer = S.paintTimer = S.meTimer = S.chatTimer = null;
 }
 
 /* ---------------- router ---------------- */
@@ -1082,6 +1168,11 @@ async function render() {
       app().innerHTML = viewInvites(); bind();
       return;
     }
+    if (page === 'dms') {
+      await loadDMs();
+      app().innerHTML = viewDMs(); bind();
+      return;
+    }
     if (page === 'notices') {
       await loadNotices();
       app().innerHTML = viewNotices(); bind();
@@ -1090,8 +1181,17 @@ async function render() {
     if (page === 'place') {
       if (!S.places.length) await refreshMap();
       await loadMe();
+      await loadChat();
       if (parts[1] === 'police') await loadCrimes();
       app().innerHTML = viewPlace(parts[1]); bind();
+      S.chatTimer = setInterval(async () => {
+        try {
+          const r = await authed('al_chat_list', {});
+          S.chat = r.messages || [];
+          const box = document.getElementById('chatbox');
+          if (box) box.innerHTML = chatHTML();
+        } catch (e) { }
+      }, 5000);
       return;
     }
     app().innerHTML = viewMap(); bind();
@@ -1117,6 +1217,22 @@ function bind() {
     }));
     su.addEventListener('submit', doSignup);
   }
+  const ch = root.querySelector('#f-chat');
+  if (ch) ch.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const v = ch.body.value.trim();
+    if (!v) return;
+    const b = ch.querySelector('button'); b.disabled = true;
+    try {
+      await authed('al_chat_send', { p_body: v });
+      ch.body.value = '';
+      await loadChat();
+      const box = document.getElementById('chatbox');
+      if (box) { box.innerHTML = chatHTML(); box.scrollTop = 1e6; }
+    } catch (err) { toast(err.message, true); }
+    b.disabled = false;
+  });
+
   const li = root.querySelector('#f-login');
   if (li) li.addEventListener('submit', doLogin);
 
