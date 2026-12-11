@@ -156,7 +156,7 @@ const PLACE_ACCENT = {
   home: '#e6b95f', market: '#6fd3a3', bank: '#7fb2ea', cafe: '#d9a06a',
   gym: '#a98ce0', hospital: '#ef8484', police: '#6fa8dc', airport: '#8fb6c9', bar: '#d38fc9',
 };
-const BUILD_COLORS = ['#111b25', '#131e29', '#0f1822', '#15212c'];
+const BUILD_COLORS = ['#0d151d', '#0f1820', '#0b131a', '#111a23'];
 
 function rnd(seed) { const x = Math.sin(seed * 12.9898) * 43758.5453; return x - Math.floor(x); }
 
@@ -164,8 +164,8 @@ function rnd(seed) { const x = Math.sin(seed * 12.9898) * 43758.5453; return x -
 function building(x, y, w, h, seed) {
   const c = BUILD_COLORS[Math.floor(rnd(seed) * BUILD_COLORS.length)];
   const lit = rnd(seed + 7) > 0.72;
-  return `<rect x="${x.toFixed(1)}" y="${y.toFixed(1)}" width="${w.toFixed(1)}" height="${h.toFixed(1)}" rx="0.9" fill="${c}" stroke="#1b2833" stroke-width="0.35"/>`
-    + (lit ? `<rect x="${(x + w * 0.2).toFixed(1)}" y="${(y + h * 0.3).toFixed(1)}" width="${(w * 0.25).toFixed(1)}" height="${(h * 0.2).toFixed(1)}" fill="#2b3b48" opacity=".8"/>` : '');
+  return `<rect x="${x.toFixed(1)}" y="${y.toFixed(1)}" width="${w.toFixed(1)}" height="${h.toFixed(1)}" rx="0.8" fill="${c}" stroke="#16202a" stroke-width="0.3"/>`
+    + (lit ? `<rect x="${(x + w * 0.2).toFixed(1)}" y="${(y + h * 0.3).toFixed(1)}" width="${(w * 0.25).toFixed(1)}" height="${(h * 0.2).toFixed(1)}" fill="#22303c" opacity=".7"/>` : '');
 }
 
 /* بلوكات المدينة بمبانيها */
@@ -185,7 +185,7 @@ function cityBlocks() {
     for (let i = 0; i < cols; i++) {
       for (let j = 0; j < rows; j++) {
         seed++;
-        if (rnd(seed) < 0.16) continue;
+        if (rnd(seed) < 0.32) continue;
         const pad = 0.9;
         const w = cw - pad * 2 - rnd(seed + 3) * 1.6;
         const h = ch - pad * 2 - rnd(seed + 5) * 1.4;
@@ -236,11 +236,12 @@ function placeArt(p) {
   const dim = p.live ? 1 : 0.55;
   return `<g class="marker" data-place="${esc(p.key)}" opacity="${dim}">
     <circle class="hit" cx="${x}" cy="${y}" r="10"/>
-    <rect x="${x - 5.6}" y="${y - 5}" width="11.2" height="9.6" rx="2" fill="#0d151d" stroke="${acc}" stroke-width=".6" opacity=".95"/>
-    <path d="M${x - 6.2} ${y - 5} L${x} ${y - 8.2} L${x + 6.2} ${y - 5} Z" fill="${acc}" opacity=".28" stroke="${acc}" stroke-width=".4"/>
-    <text x="${x}" y="${y + 1.6}" text-anchor="middle" font-size="5.2">${p.icon}</text>
-    <rect x="${x - 9.2}" y="${y + 5.6}" width="18.4" height="4.6" rx="2.3" fill="#0b1219" stroke="#233240" stroke-width=".35" opacity=".92"/>
-    <text x="${x}" y="${y + 8.9}" text-anchor="middle" font-size="2.9" fill="#c6d5e4" font-weight="600" font-family="inherit">${esc(p.name)}</text>
+    <circle cx="${x}" cy="${y - 1}" r="9.5" fill="${acc}" opacity=".07"/>
+    <rect x="${x - 5.2}" y="${y - 4.8}" width="10.4" height="9" rx="2.2" fill="#0b131b" stroke="${acc}" stroke-width=".55"/>
+    <path d="M${x - 5.9} ${y - 4.8} L${x} ${y - 7.9} L${x + 5.9} ${y - 4.8} Z" fill="${acc}" opacity=".28" stroke="${acc}" stroke-width=".4"/>
+    <text x="${x}" y="${y + 1.4}" text-anchor="middle" font-size="4.9">${p.icon}</text>
+    <rect x="${x - 8.6}" y="${y + 5.4}" width="17.2" height="4.2" rx="2.1" fill="#0b1219" stroke="#233240" stroke-width=".35" opacity=".92"/>
+    <text x="${x}" y="${y + 8.4}" text-anchor="middle" font-size="2.7" fill="#c6d5e4" font-weight="600" font-family="inherit">${esc(p.name)}</text>
     ${p.count ? `<g><circle cx="${x + 7.4}" cy="${y - 6.6}" r="2.6" fill="${acc}"/><text x="${x + 7.4}" y="${y - 5.6}" text-anchor="middle" font-size="2.7" font-weight="700" fill="#0b1219" font-family="inherit">${p.count}</text></g>` : ''}
   </g>`;
 }
@@ -293,7 +294,7 @@ function playerXY(pl) {
   const a = placePos(pl.place);
   if (!a) return { x: 50, y: 120 };
   const ang = (Number(pl.id) * 137.5) * Math.PI / 180;
-  const r = (S.me && pl.id === S.me.id) ? 9.8 : 8.2;
+  const r = (S.me && pl.id === S.me.id) ? 13.4 : 12.2;
   return { x: a.x + Math.cos(ang) * r, y: a.y + Math.sin(ang) * r };
 }
 
@@ -308,10 +309,10 @@ function mapSVG() {
     const path = xy.moving ? `<path d="M${xy.a.x} ${xy.a.y} Q ${(xy.a.x + xy.b.x) / 2 + 1.6} ${(xy.a.y + xy.b.y) / 2 - 4} ${xy.b.x} ${xy.b.y}"
         fill="none" stroke="#2f4356" stroke-width=".45" stroke-dasharray="1.4 1.8" opacity=".8"/>` : '';
     return `${path}<g class="pl" data-player="${pl.id}" style="cursor:pointer">
-      ${avatarGroup(pl.id, xy.x, xy.y, 7, null)}
-      <text x="${xy.x}" y="${xy.y + 7.4}" text-anchor="middle" font-size="2.7" fill="#b9c8d7" font-weight="600"
+      ${avatarGroup(pl.id, xy.x, xy.y, 6, null)}
+      <text x="${xy.x}" y="${xy.y + 5.9}" text-anchor="middle" font-size="2.5" fill="#b9c8d7" font-weight="600"
         stroke="#080b10" stroke-width="1" paint-order="stroke" font-family="inherit">${nm}</text>
-      ${xy.moving ? `<text x="${xy.x}" y="${xy.y - 5.4}" text-anchor="middle" font-size="3.4" font-family="inherit">${pl.move_mode === 'taxi' ? '🚕' : '🚶'}</text>` : ''}
+      ${xy.moving ? `<text x="${xy.x}" y="${xy.y - 4.4}" text-anchor="middle" font-size="3.2" font-family="inherit">${pl.move_mode === 'taxi' ? '🚕' : '🚶'}</text>` : ''}
     </g>`;
   }).join('');
 
@@ -333,13 +334,13 @@ function mapSVG() {
     ${places}
     ${others}
     ${mePos ? `<g class="pme">
-      <circle class="ring" cx="${mePos.x}" cy="${mePos.y}" r="4.6"/>
+      <circle class="ring" cx="${mePos.x}" cy="${mePos.y}" r="4.2"/>
       ${mePos.moving ? `<path d="M${mePos.a.x} ${mePos.a.y} Q ${(mePos.a.x + mePos.b.x) / 2 + 1.6} ${(mePos.a.y + mePos.b.y) / 2 - 4} ${mePos.b.x} ${mePos.b.y}"
         fill="none" stroke="#e6b95f" stroke-width=".5" stroke-dasharray="1.4 1.6" opacity=".55"/>` : ''}
-      ${avatarGroup(me.id, mePos.x, mePos.y, 8.4, '#e6b95f')}
-      <text x="${mePos.x}" y="${mePos.y + 8}" text-anchor="middle" font-size="2.9" fill="#f0c469" font-weight="700"
+      ${avatarGroup(me.id, mePos.x, mePos.y, 7, '#e6b95f')}
+      <text x="${mePos.x}" y="${mePos.y + 6.6}" text-anchor="middle" font-size="2.7" fill="#f0c469" font-weight="700"
         stroke="#080b10" stroke-width="1" paint-order="stroke" font-family="inherit">أنت</text>
-      ${mePos.moving ? `<text x="${mePos.x}" y="${mePos.y - 6.2}" text-anchor="middle" font-size="3.6" font-family="inherit">${me.move_mode === 'taxi' ? '🚕' : '🚶'}</text>` : ''}
+      ${mePos.moving ? `<text x="${mePos.x}" y="${mePos.y - 5}" text-anchor="middle" font-size="3.4" font-family="inherit">${me.move_mode === 'taxi' ? '🚕' : '🚶'}</text>` : ''}
     </g>` : ''}
   </svg>`;
 }
