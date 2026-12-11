@@ -263,7 +263,7 @@ function river() {
 }
 
 /* مبنى المكان */
-const MAP_GLYPH = { masjid: '☪', church: '✝', temple: '☸', kuttab: '✎' };
+const MAP_GLYPH = { masjid: '☪', church: '✝', temple: '☸', kuttab: '✎', hospital: '+', police: '★' };
 function placeArt(p) {
   const acc = PLACE_ACCENT[p.key] || '#8fa0b3';
   const x = Number(p.x), y = Number(p.y);
