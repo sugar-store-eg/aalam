@@ -1960,7 +1960,10 @@ async function vnoteStart() {
     VOICE.preset = prevPreset;
     if (!VNOTE.out || !VNOTE.out.getAudioTracks().length) throw new Error('مش عارف أجهّز تغيير الصوت — مش هبعت صوتك الأصلي');
     VNOTE.chunks = [];
-    VNOTE.rec = new MediaRecorder(VNOTE.out, { mimeType: MediaRecorder.isTypeSupported('audio/webm;codecs=opus') ? 'audio/webm;codecs=opus' : 'audio/webm' });
+    VNOTE.rec = new MediaRecorder(VNOTE.out, {
+      mimeType: MediaRecorder.isTypeSupported('audio/webm;codecs=opus') ? 'audio/webm;codecs=opus' : 'audio/webm',
+      audioBitsPerSecond: 24000,
+    });
     VNOTE.rec.ondataavailable = (e) => { if (e.data && e.data.size) VNOTE.chunks.push(e.data); };
     VNOTE.rec.start();
     VNOTE.t0 = Date.now();
@@ -2053,7 +2056,9 @@ async function vnoteDelete(path) {
   if (!path) return;
   try {
     await fetch(SUPABASE_URL + '/storage/v1/object/voice/' + path, {
-      method: 'DELETE', headers: { apikey: KEY, Authorization: 'Bearer ' + KEY },
+      method: 'DELETE',
+      headers: { apikey: KEY, Authorization: 'Bearer ' + KEY, 'Content-Type': 'application/json' },
+      body: '{}',
     });
   } catch (e) { }
 }
