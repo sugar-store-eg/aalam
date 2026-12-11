@@ -502,11 +502,11 @@ function viewMap() {
   <div class="ambrow"><button class="ambbtn${AMB.on ? ' on' : ''}" data-act="amb-toggle">${AMB.on ? '🔊 الصوت المحيط شغال' : '🔈 شغّل صوت المكان'}</button></div>
   ${eventCard()}
   ${viewStoryCards()}
-  <div class="card voiceentry" data-act="voice-open">
+  ${VOICE_LIVE ? `<div class="card voiceentry" data-act="voice-open">
     <div class="between"><div><div style="font-weight:800">🎙️ غرف الصوت</div>
       <div class="tiny muted" style="margin-top:3px">اتكلم مع الناس بصوت متغيّر</div></div>
       <span class="btn sm ghost">ادخل</span></div>
-  </div>
+  </div>` : ''}
   ${me.place === 'tech' ? `<div class="card barentry techcard" data-act="tech-open">
     <div class="between"><div><div style="font-weight:800">مركز التكنولوجيا</div>
       <div class="tiny muted" style="margin-top:3px">وظايف تك · مشاريع بين اللاعبين</div></div>
@@ -1009,6 +1009,10 @@ async function act(name, el) {
       await loadEvent();
       app().innerHTML = viewEvent(); bind();
     } else if (name === 'voice-join') {
+      closeSheet();
+      sheetVoiceConsent(Number(id), el.dataset.name);
+    } else if (name === 'voice-consent-ok') {
+      closeSheet();
       await voiceJoin(Number(id), el.dataset.name);
       app().innerHTML = viewVoice(); bind();
     } else if (name === 'voice-leave') {
@@ -1533,6 +1537,8 @@ function viewStoryCards() {
 
 
 /* ---------------- غرف الصوت (مرحلة ١) ---------------- */
+const VOICE_LIVE = false; // متخفي لحد ما يبقى فيه قرار صريح بالخصوصية
+const VOICE_CONSENT = 'أنا فاهم إن ده تغيير صوت واسم مستعار، مش إخفاء هوية — وإن الاتصال المباشر ممكن يكشف عنوان الشبكة بتاعي للناس اللي في الغرفة.';
 const VOICE = {
   room: null, name: '', myNo: null, members: [], peers: {}, ctx: null, raw: null, out: null,
   after: 0, timer: null, muted: false, preset: localStorage.getItem('aalam_voice_preset') || 'robot',
@@ -1664,6 +1670,9 @@ async function voiceJoin(roomId, roomName) {
     VOICE.raw = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true }, video: false });
     voiceSetMuted(VOICE.muted);
     VOICE.out = voiceDisguise(VOICE.raw);
+    if (!VOICE.out || !VOICE.out.getAudioTracks().length) {
+      throw new Error('مش عارف أجهّز تغيير الصوت — مش هبعت صوتك الأصلي');
+    }
     VOICE.status = 'on';
     VOICE.timer = setInterval(() => voicePollOnce().catch(() => { }), 1200);
     await voicePollOnce();
@@ -1717,6 +1726,19 @@ function voiceRoomHTML() {
   </div>`;
 }
 
+function sheetVoiceConsent(roomId, roomName) {
+  openSheet(`
+    <h3>قبل ما تفتح المايك</h3>
+    <div class="card" style="margin-top:10px;background:var(--panel2)">
+      <div class="tiny" style="line-height:1.9">${esc(VOICE_CONSENT)}</div>
+    </div>
+    <div class="tiny muted" style="margin-top:10px">لو مش مرتاح لكده، استخدم الشات الكتابي في المكان — كل حاجة تانية في عالم شغالة عادي.</div>
+    <div class="acts">
+      <button class="btn primary" data-act="voice-consent-ok" data-id="${roomId}" data-name="${esc(roomName || '')}">فاهم، افتح المايك</button>
+      <button class="btn ghost" data-close="1">لأ، خليني كتابي</button>
+    </div>`);
+}
+
 function viewVoice() {
   const d = S.voiceList || { rooms: [] };
   const rooms = d.rooms || [];
@@ -1743,8 +1765,9 @@ function viewVoice() {
     </div>`).join('') : '<div class="empty">مفيش غرف مفتوحة — افتح انت واحدة</div>'}
   </div>
   <div class="card" style="margin-top:14px">
-    <div style="font-weight:700">قبل ما تدخل</div>
-    <div class="tiny muted" style="margin-top:6px">الصوت مباشر بين الأجهزة، ومحتاج تسمح للمتصفح بالمايك. لو الشبكة عندك مش سامحة بالاتصال المباشر، الغرفة هتقولك بصراحة إن الصوت مش هيشتغل — استخدم الشات الكتابي في المكان.</div>
+    <div style="font-weight:700">اقرا ده الأول</div>
+    <div class="tiny" style="margin-top:6px;line-height:1.9">ده <b>تغيير صوت واسم مستعار، مش إخفاء هوية</b>. الصوت بيمشي مباشر بين الأجهزة، يعني اللي معاك في الغرفة ممكن يشوف عنوان الشبكة بتاعك بأدوات بسيطة. مفيش سيرفر وسيط يخبي العنوان (ده محتاج خدمة بفلوس).</div>
+    <div class="tiny muted" style="margin-top:8px">لو ده مش مناسب ليك، استخدم الشات الكتابي. المايك مش بيفتح غير لما تدوس «فاهم، افتح المايك» بنفسك، وبين قفل أول ما تخرج.</div>
   </div>`}
   ${nav()}`;
 }
