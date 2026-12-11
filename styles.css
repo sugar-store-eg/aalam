@@ -447,5 +447,6 @@ button.item:active{transform:scale(.995)}
 .tiny.ok{color:var(--green)}
 
 .ambient{margin-top:10px;padding:10px 12px;border-radius:12px;background:var(--panel3)}
-.ambient .row{display:flex;gap:-4px}
-.ambient .mini-av{margin-inline-end:-6px}
+.ambient .row{display:flex;flex-wrap:wrap;align-items:center;padding-inline-end:8px}
+.ambient .mini-av{margin-inline-end:-7px}
+.ambient .mini-av:last-child{margin-inline-end:0}
