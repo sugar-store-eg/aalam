@@ -317,3 +317,11 @@ button.item:active{transform:scale(.995)}
 .seg.on{background:var(--gold-soft);color:var(--gold)}
 .rank{width:24px;text-align:center;font-weight:800;color:var(--muted);font-size:13px;flex:none}
 .item.me{border-color:rgba(232,189,104,.4)}
+
+/* ---------- كارت الحدث ---------- */
+.evcard{margin:10px 0 14px;padding:13px 14px;border-radius:16px;border:1px solid rgba(232,189,104,.28);
+  background:linear-gradient(180deg,rgba(232,189,104,.10),rgba(232,189,104,.03));cursor:pointer}
+.evcard.live{border-color:rgba(232,189,104,.55);box-shadow:0 0 0 1px rgba(232,189,104,.15),0 8px 24px rgba(232,189,104,.08)}
+.evicon{width:38px;height:38px;border-radius:12px;display:grid;place-items:center;font-size:19px;background:rgba(232,189,104,.14);flex:none}
+.evtitle{font-weight:800;font-size:14.5px}
+.evblurb{font-size:11.5px;color:var(--muted);margin-top:2px;line-height:1.45}
