@@ -457,7 +457,7 @@ function viewMe() {
     <div class="between" style="margin-top:6px"><span class="muted small">مستواك</span><b>${esc(me.tier)}</b></div>
   </div>
 
-  <div class="sec-title"><h2>الشغل</h2><span class="more">ميعادك ${me.shift_start}:00 – ${me.shift_end}:00</span></div>
+  <div class="sec-title"><h2>الشغل</h2><span class="more">ميعادك ${me.shift_start}:00 لـ ${me.shift_end}:00</span></div>
   <div class="card">
     <div class="between"><div><div style="font-weight:700">${esc(me.job_title || '')}</div>
       <div class="tiny muted">${me.on_shift ? 'في ميعاد الشغل — كل مرة ربع يوميتك (' + money(me.daily_income / 4) + ')' : 'بره ميعاد الشغل — الشغل من ' + me.shift_start + ':00 لـ ' + me.shift_end + ':00'}</div>
