@@ -356,3 +356,9 @@ button.item:active{transform:scale(.995)}
 .introdots i.on{background:#e8bd68;width:18px;border-radius:4px}
 .introcard .acts{display:flex;gap:8px}
 .introcard .acts .btn{flex:1}
+
+
+/* ---- black market ---- */
+.blrow{align-items:flex-start}
+.blacts{display:flex;flex-direction:column;gap:6px;flex:none}
+.barentry{border-color:rgba(220,90,90,.35);background:linear-gradient(180deg,rgba(220,90,90,.10),rgba(220,90,90,.02));margin:0 0 14px;cursor:pointer}

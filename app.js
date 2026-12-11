@@ -26,6 +26,7 @@ const S = {
   dms: [],
   chatTimer: null,
   board: { kind: 'rich', rows: [] },
+  bl: null,
   event: null,
   eventRows: [],
   missions: [],
@@ -497,6 +498,11 @@ function viewMap() {
   return `${header()}
   <div class="nowbar" id="nowbar"></div>
   ${eventCard()}
+  ${me.place === 'bar' ? `<div class="card barentry" data-act="bl-open">
+    <div class="between"><div><div style="font-weight:800">السوق السودة</div>
+      <div class="tiny muted" style="margin-top:3px">بضاعة ممنوعة · سعر أعلى · خطر أعلى</div></div>
+      <span class="btn sm ghost">ادخل</span></div>
+  </div>` : ''}
   ${missionsHTML()}
   <div class="mapwrap"><div id="mapbox">${mapSVG()}</div>
     <div class="map-hint"><span>دوس على مكان تروحه</span><span id="pcount">${S.players.length + 1} في العالم</span></div>
@@ -699,6 +705,58 @@ function viewInvites() {
       <div class="grow"><div class="t">${esc(i.to_name)}</div><div class="s">${esc(i.place_name)} · ${when(i.created_at)}</div></div>
       <div class="end tiny ${i.status === 'accepted' ? 'green' : i.status === 'pending' ? 'muted' : 'red'}">${i.status === 'accepted' ? 'وافق' : i.status === 'pending' ? 'مستنية' : 'رفض'}</div></div>`).join('')}
   </div>` : ''}
+  ${nav()}`;
+}
+
+
+/* ---------------- السوق السودة ---------------- */
+async function loadBL() {
+  const r = await authed('al_bl_market', {});
+  S.me = r.me;
+  S.bl = r;
+}
+
+function viewBL() {
+  const d = S.bl || {};
+  const items = d.items || [];
+  const me = S.me || {};
+  const heat = Number(me.heat || 0);
+  const heatColor = heat >= 70 ? 'red' : heat >= 40 ? 'gold' : 'green';
+  return `${header()}
+  <div class="sec-title"><h2>السوق السودة</h2><span class="more">البار · بالليل</span></div>
+
+  <div class="card">
+    <div class="between"><span class="muted small">الحرارة عليك</span><b class="${heatColor}">${heat}/100</b></div>
+    <div style="height:7px;border-radius:4px;background:var(--panel3);margin-top:8px;overflow:hidden">
+      <div style="height:100%;width:${heat}%;background:${heat >= 70 ? 'var(--red)' : heat >= 40 ? 'var(--gold)' : 'var(--green)'}"></div>
+    </div>
+    <div class="tiny muted" style="margin-top:8px">كل صفقة بتزوّد الحرارة. الحرارة العالية معناها سعر أعلى، وفرصة أكبر إن حد يبلّغ عنك ويبقى فيه تحقيق ومداهمة — وغرامة وحبس ومصادرة.</div>
+  </div>
+
+  ${!d.here ? `<div class="card" style="margin-top:12px">
+    <div style="font-weight:700">المكان ده في البار</div>
+    <div class="tiny muted" style="margin-top:6px">لازم تروح البار الأول. من الخريطة دوس على «البار».</div>
+  </div>` : ''}
+
+  <div class="sec-title"><h2>البضاعة</h2><span class="more">دوس تشتري أو تبيع</span></div>
+  <div class="list">
+    ${items.map((i) => `<div class="item blrow">
+      <div class="grow">
+        <div class="t">${esc(i.name)} <span class="tiny muted">· ${esc(i.unit)}</span></div>
+        <div class="tiny muted" style="margin-top:3px">خطر ${'●'.repeat(i.risk)}${'○'.repeat(Math.max(0, 5 - i.risk))} · معاك ${i.mine}</div>
+        <div class="tiny" style="margin-top:4px"><span class="gold">شريان ${money(i.buy)}</span> <span class="muted">· بيتباع ${money(i.sell)}</span></div>
+      </div>
+      <div class="blacts">
+        <button class="btn sm primary" data-act="bl-buy" data-key="${esc(i.key)}" ${d.here ? '' : 'disabled'}>اشتري</button>
+        <button class="btn sm ghost" data-act="bl-sell" data-key="${esc(i.key)}" ${i.mine > 0 && d.here ? '' : 'disabled'}>بيع</button>
+      </div>
+    </div>`).join('')}
+  </div>
+
+  <div class="card" style="margin-top:14px">
+    <div style="font-weight:700">لو حد بلّغ عنك</div>
+    <div class="tiny muted" style="margin-top:6px">بيبقى فيه تحقيق، وبعده مداهمة. المداهمة بتاخد من فلوسك غرامة، وممكن تتسجن وتتبهدل سمعتك. تقدر تبلّغ عن حد من صفحته في «الناس في عالم».</div>
+  </div>
   ${nav()}`;
 }
 
@@ -1427,6 +1485,11 @@ async function render() {
     if (page === 'board') {
       await loadBoard(parts[1] || S.board.kind);
       app().innerHTML = viewBoard(); bind();
+      return;
+    }
+    if (page === 'bl') {
+      await loadBL();
+      app().innerHTML = viewBL(); bind();
       return;
     }
     if (page === 'dms') {
