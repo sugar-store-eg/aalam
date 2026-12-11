@@ -298,8 +298,9 @@ function playerXY(pl) {
   return { x: a.x + Math.cos(ang) * r, y: a.y + Math.sin(ang) * r };
 }
 
-function mapSVG() {
-  const me = S.me;
+function mapSVG(opts) {
+  const preview = !!(opts && opts.preview);
+  const me = preview ? null : S.me;
   const moving = [];
   const byPlace = {};
   const add = (pl, isMe) => {
@@ -307,7 +308,7 @@ function mapSVG() {
     (byPlace[pl.place] = byPlace[pl.place] || []).push(Object.assign({}, pl, { isMe }));
   };
   if (me) add(me, true);
-  S.players.forEach((pl) => add(pl, false));
+  if (!preview) S.players.forEach((pl) => add(pl, false));
 
   const places = S.places.map(placeArt).join('');
 
@@ -386,12 +387,22 @@ function paintMap() {
 
 /* ---------------- views ---------------- */
 function viewWelcome() {
+  const preview = S.places.length
+    ? `<div class="hero-map">${mapSVG({ preview: true })}</div>`
+    : '';
   return `${header()}
   <div class="hero">
-    <div class="logo">🌍</div>
+    <div class="logo"><svg width="34" height="34" viewBox="0 0 192 192" aria-hidden="true">
+      <circle cx="96" cy="96" r="52" fill="none" stroke="#e6b95f" stroke-width="9"/>
+      <ellipse cx="96" cy="96" rx="24" ry="52" fill="none" stroke="#e6b95f" stroke-width="6" opacity=".6"/>
+      <path d="M44 96h104" stroke="#e6b95f" stroke-width="6" opacity=".6"/>
+      <path d="M52 68h88M52 124h88" stroke="#e6b95f" stroke-width="4" opacity=".35"/>
+      <circle cx="140" cy="60" r="11" fill="#e6b95f"/>
+    </svg></div>
     <h1>عالم</h1>
     <p>مدينة افتراضية صغيرة. كل واحد بفلوسه وشغله،<br>وكل قرار بيفرق.</p>
   </div>
+  ${preview}
   <div class="feat">
     <div class="f"><div class="i">🛍️</div><div class="x"><b>سوق بضمان</b>اعرض حاجتك أو اشتري من غيرك. الفلوس بتتحجز لحد ما تأكد إنك استلمت، والبايع بيدفع ٥٪ عمولة.</div></div>
     <div class="f"><div class="i">🗺️</div><div class="x"><b>ناس بتمشي على الخريطة</b>شوف مين فين، وابعتله «قابلني في المكان الفلاني».</div></div>
@@ -886,6 +897,7 @@ async function render() {
 
   try {
     if (page === 'welcome') {
+      if (!S.places.length) { try { S.places = await api('al_places_list'); } catch (e) { } }
       app().innerHTML = viewWelcome(); bind(); return;
     }
     if (page === 'signup') {
