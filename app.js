@@ -584,6 +584,16 @@ function viewOrders() {
   </div>`;
 }
 
+function hourLabel(h) {
+  const x = Number(h) || 0;
+  if (x === 0) return '12 بالليل';
+  if (x < 12) return x + ' الصبح';
+  if (x === 12) return '12 الضهر';
+  if (x < 17) return (x - 12) + ' بعد الضهر';
+  if (x < 20) return (x - 12) + ' بالعصر';
+  return (x - 12) + ' بالليل';
+}
+
 function viewMe() {
   const me = S.me;
   const ready = me.can_work;
@@ -601,10 +611,10 @@ function viewMe() {
     <div class="between" style="margin-top:6px"><span class="muted small">مستواك</span><b>${esc(me.tier)}</b></div>
   </div>
 
-  <div class="sec-title"><h2>الشغل</h2><span class="more">ميعادك ${me.shift_start}:00 لـ ${me.shift_end}:00</span></div>
+  <div class="sec-title"><h2>الشغل</h2><span class="more">شغلك من ${hourLabel(me.shift_start)} لـ ${hourLabel(me.shift_end)}</span></div>
   <div class="card">
     <div class="between"><div><div style="font-weight:700">${esc(me.job_title || '')}</div>
-      <div class="tiny muted">${me.on_shift ? 'في ميعاد الشغل — كل مرة ربع يوميتك (' + money(me.daily_income / 4) + ')' : 'بره ميعاد الشغل — الشغل من ' + me.shift_start + ':00 لـ ' + me.shift_end + ':00'}</div>
+      <div class="tiny muted">${me.on_shift ? 'في ميعاد الشغل — كل مرة ربع يوميتك (' + money(me.daily_income / 4) + ')' : 'بره ميعاد الشغل — شغلك من ' + hourLabel(me.shift_start) + ' لـ ' + hourLabel(me.shift_end)}</div>
       ${me.missed_days ? `<div class="tiny red">فاتك ${me.missed_days} يوم شغل — اليومية اتخصمت</div>` : ''}</div>
       <button class="btn sm ${ready && me.on_shift ? 'primary' : 'ghost'}" data-act="work" ${ready && me.on_shift ? '' : 'disabled'} id="workbtn">
         ${!me.on_shift ? 'مش في ميعادك' : ready ? 'اشتغل' : 'استنى ' + left + 'ث'}
