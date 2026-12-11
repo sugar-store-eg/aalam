@@ -31,6 +31,7 @@ const S = {
   eventRows: [],
   story: null,
   voiceList: null,
+  away: null,
   missions: [],
   mclaim: 0,
   streak: 0,
@@ -501,6 +502,7 @@ function viewMap() {
   <div class="nowbar" id="nowbar"></div>
   <div class="ambrow"><button class="ambbtn${AMB.on ? ' on' : ''}" data-act="amb-toggle">${AMB.on ? '🔊 الصوت المحيط شغال' : '🔈 شغّل صوت المكان'}</button></div>
   ${eventCard()}
+  ${awayCard()}
   ${viewStoryCards()}
   ${VOICE_LIVE ? `<div class="card voiceentry" data-act="voice-open">
     <div class="between"><div><div style="font-weight:800">🎙️ غرف الصوت</div>
@@ -1008,6 +1010,9 @@ async function act(name, el) {
       toast('دخلت ' + r.title + ' — نتيجتك ' + Math.round(r.score));
       await loadEvent();
       app().innerHTML = viewEvent(); bind();
+    } else if (name === 'away-close') {
+      S.away = null;
+      app().innerHTML = viewMap(); bind(); paintMap();
     } else if (name === 'voice-join') {
       closeSheet();
       sheetVoiceConsent(Number(id), el.dataset.name);
@@ -1827,6 +1832,43 @@ function placeName(key) {
   return p ? p.name : 'عالم';
 }
 
+
+/* ---------------- وانت غايب ---------------- */
+async function loadAway() {
+  if (!S.me) return;
+  const key = 'aalam_seen_' + S.me.id;
+  const prev = localStorage.getItem(key);
+  localStorage.setItem(key, new Date().toISOString());
+  if (!prev) return;
+  try {
+    const r = await authed('al_away_since', { p_since: prev });
+    if (r && r.minutes >= 20) S.away = r;
+  } catch (e) { }
+}
+
+function awayCard() {
+  const a = S.away;
+  if (!a) return '';
+  const h = Math.floor(a.minutes / 60), m = a.minutes % 60;
+  const dur = h ? (h + ' ساعة' + (m ? ' و' + m + ' دقيقة' : '')) : (m + ' دقيقة');
+  const lines = [];
+  if (Number(a.income) > 0) lines.push('دخل عليك ' + money(a.income));
+  if (Number(a.spent) > 0) lines.push('خرج منك ' + money(a.spent));
+  if (a.robbed_count) lines.push('اتسرقت ' + a.robbed_count + ' مرة');
+  if (a.robbed_others) lines.push('انت ساعدت نفسك من حد ' + a.robbed_others + ' مرة');
+  if (a.missed_days) lines.push('فاتك ' + a.missed_days + ' يوم شغل — اليومية اتخصمت');
+  if (a.notices) lines.push('عندك ' + a.notices + ' إشعار جديد');
+  if (a.event) lines.push(a.event);
+  if (Number(a.heat) >= 40) lines.push('حرارتك بقت ' + a.heat + '/100 — خد بالك');
+  if (!lines.length) lines.push('مفيش حاجة اتغيرت عليك — عالم ماشي عادي');
+  return `<div class="card away">
+    <div class="between"><span class="pill t-soft">وانت غايب</span>
+      <span class="tiny muted">${dur}</span></div>
+    <div class="awaylist">${lines.map((l) => `<div class="awayrow">· ${esc(l)}</div>`).join('')}</div>
+    <button class="btn ghost sm" data-act="away-close" style="margin-top:10px">تمام</button>
+  </div>`;
+}
+
 function viewEvent() {
   const e = S.event;
   if (!e) return `${header()}<div class="empty">مفيش حدث</div>${nav()}`;
@@ -2045,6 +2087,7 @@ async function render() {
       try { await loadEvent(); } catch (e) { }
       try { await loadMissions(); } catch (e) { }
       try { await loadStory(); } catch (e) { }
+      try { await loadAway(); } catch (e) { }
       if (!S.me) { app().innerHTML = viewWelcome(); bind(); return; }
       app().innerHTML = viewMap(); bind();
       paintMap();

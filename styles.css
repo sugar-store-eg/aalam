@@ -403,3 +403,9 @@ button.item:active{transform:scale(.995)}
 /* ---- voice private link ---- */
 .vlink{margin-top:6px;font-size:11px;word-break:break-all;padding:9px 11px;border-radius:10px;background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.08);color:#a9e6cf}
 #f-vcode input{width:100%;font-family:inherit;font-size:15px;letter-spacing:3px;text-align:center;padding:11px 12px;border-radius:12px;border:1px solid rgba(255,255,255,.10);background:rgba(255,255,255,.04);color:inherit}
+
+
+/* ---- away report ---- */
+.away{margin:0 0 14px;border-color:rgba(150,170,220,.30);background:linear-gradient(180deg,rgba(150,170,220,.08),rgba(150,170,220,.02))}
+.awaylist{margin-top:10px}
+.awayrow{font-size:12.5px;line-height:1.9;color:#c8cdd6}
