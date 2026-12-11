@@ -25,6 +25,7 @@ const S = {
   chat: [],
   dms: [],
   chatTimer: null,
+  board: { kind: 'rich', rows: [] },
 };
 
 /* ---------------- helpers ---------------- */
@@ -133,6 +134,9 @@ function header() {
     <div class="brand"><span class="dot"></span>عالم</div>
     <div class="spacer"></div>
     ${m ? `<div class="chip">رصيدك <span class="amt" id="mechip">${money(m.balance)}</span></div>
+    <button class="iconbtn" data-nav="#/board" aria-label="الترتيب">
+      <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M8 4h8v5a4 4 0 0 1-8 0V4Z"/><path d="M8 6H5v2a3 3 0 0 0 3 3M16 6h3v2a3 3 0 0 1-3 3"/><path d="M12 13v4M9 20h6"/></svg>
+    </button>
     <button class="iconbtn" data-nav="#/notices" aria-label="الإشعارات">
       <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 8v4l2.5 2"/></svg>
     </button>
@@ -642,6 +646,7 @@ function viewMe() {
 
   <div class="sec-title"><h2>حاجاتك</h2></div>
   <div class="list">
+    <a class="item" href="#/board"><div class="av">🏆</div><div class="grow"><div class="t">الترتيب</div><div class="s">الأغنى والأشهر والأقوى</div></div><div class="end muted">›</div></a>
     <a class="item" href="#/dms"><div class="av">💬</div><div class="grow"><div class="t">الرسايل</div><div class="s">كلام بينك وبين الناس</div></div><div class="end muted">›</div></a>
     <a class="item" href="#/notices"><div class="av">🔔</div><div class="grow"><div class="t">الإشعارات</div><div class="s">اللي حصل معاك</div></div><div class="end muted">›</div></a>
     <a class="item" href="#/invites"><div class="av">✉️</div><div class="grow"><div class="t">الدعوات</div><div class="s">${S.invites ? S.invites + ' دعوة مستنية ردك' : 'مفيش دعوات جديدة'}</div></div><div class="end muted">›</div></a>
@@ -676,6 +681,26 @@ function viewInvites() {
       <div class="grow"><div class="t">${esc(i.to_name)}</div><div class="s">${esc(i.place_name)} · ${when(i.created_at)}</div></div>
       <div class="end tiny ${i.status === 'accepted' ? 'green' : i.status === 'pending' ? 'muted' : 'red'}">${i.status === 'accepted' ? 'وافق' : i.status === 'pending' ? 'مستنية' : 'رفض'}</div></div>`).join('')}
   </div>` : ''}
+  ${nav()}`;
+}
+
+function viewBoard() {
+  const kinds = [['rich', 'الأغنى'], ['fame', 'الأشهر'], ['power', 'الأقوى']];
+  const fmtVal = (v) => (S.board.kind === 'rich' ? money(v) : Math.round(v));
+  const medal = (r) => (r === 1 ? '🥇' : r === 2 ? '🥈' : r === 3 ? '🥉' : r);
+  return `${header()}
+  <div class="sec-title"><h2>الترتيب</h2><span class="more">أحسن ١٠ في عالم</span></div>
+  <div class="segs">
+    ${kinds.map(([k, label]) => `<button class="seg${S.board.kind === k ? ' on' : ''}" data-act="board" data-kind="${k}">${label}</button>`).join('')}
+  </div>
+  <div class="list" style="margin-top:12px">
+    ${S.board.rows.length ? S.board.rows.map((r) => `<div class="item${r.mine ? ' me' : ''}">
+      <div class="rank">${medal(r.rank)}</div>
+      <div class="av" style="width:34px;height:34px;border-radius:50%;overflow:hidden;background:none">${avatarSVG(r.id, 34, r.mine ? '#e6b95f' : '')}</div>
+      <div class="grow"><div class="t">${esc(r.name)}${r.mine ? ' (انت)' : ''}</div><div class="s">${esc(r.job || '')} · ${esc(r.tier)}</div></div>
+      <div class="end gold" style="font-weight:800">${fmtVal(r.value)}</div>
+    </div>`).join('') : `<div class="empty"><span class="em">🏆</span>مفيش لاعيبة لسه</div>`}
+  </div>
   ${nav()}`;
 }
 
@@ -873,7 +898,10 @@ function sheetBuy(id) {
 async function act(name, el) {
   const id = el.dataset.id, place = el.dataset.place, mode = el.dataset.mode, player = el.dataset.player;
   try {
-    if (name === 'dm') {
+    if (name === 'board') {
+      await loadBoard(el.dataset.kind);
+      app().innerHTML = viewBoard(); bind();
+    } else if (name === 'dm') {
       closeSheet();
       await sheetDM(player);
     } else if (name === 'eat') {
@@ -981,6 +1009,13 @@ async function loadMe() {
   S.me = r.me;
   if (r.invites_pending > S.invites && S.invites !== 0) toast('عندك دعوة جديدة ✉️');
   S.invites = Number(r.invites_pending || 0);
+}
+
+async function loadBoard(kind) {
+  const k = kind || S.board.kind || 'rich';
+  const r = await authed('al_board', { p_kind: k });
+  S.me = r.me;
+  S.board = { kind: r.kind || k, rows: r.rows || [] };
 }
 
 async function loadChat() {
@@ -1166,6 +1201,11 @@ async function render() {
     if (page === 'invites') {
       await loadInvites();
       app().innerHTML = viewInvites(); bind();
+      return;
+    }
+    if (page === 'board') {
+      await loadBoard(parts[1] || S.board.kind);
+      app().innerHTML = viewBoard(); bind();
       return;
     }
     if (page === 'dms') {
