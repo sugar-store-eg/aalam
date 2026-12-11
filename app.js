@@ -192,7 +192,7 @@ function playerXY(pl) {
   const a = placePos(pl.place);
   if (!a) return { x: 50, y: 120 };
   const ang = (Number(pl.id) * 137.5) * Math.PI / 180;
-  const r = 5.4;
+  const r = (S.me && pl.id === S.me.id) ? 7.6 : 6.2;
   return { x: a.x + Math.cos(ang) * r, y: a.y + Math.sin(ang) * r };
 }
 
@@ -214,13 +214,13 @@ function mapSVG() {
     const xy = playerXY(pl);
     const cls = xy.moving ? 'pl moving' : 'pl';
     return `<g class="${cls}" data-player="${pl.id}" style="cursor:pointer">
-      <circle cx="${xy.x}" cy="${xy.y}" r="3" fill="#22303f" stroke="#3d5166" stroke-width=".6"/>
-      <text x="${xy.x}" y="${xy.y + 1.1}" text-anchor="middle" font-size="2.6" fill="#cfdeee" font-family="inherit">${esc((pl.name || '?').slice(0, 1))}</text>
+      <circle cx="${xy.x}" cy="${xy.y}" r="3.3" fill="#26384b" stroke="#5b7f9f" stroke-width=".7"/>
+      <text x="${xy.x}" y="${xy.y + 1.15}" text-anchor="middle" font-size="2.8" fill="#e8f1f9" font-family="inherit">${esc((pl.name || '?').slice(0, 1))}</text>
       ${xy.moving ? `<text x="${xy.x}" y="${xy.y - 4.4}" text-anchor="middle" font-size="2.4" fill="#8698ab" font-family="inherit">${pl.move_mode === 'taxi' ? '🚕' : '🚶'}</text>` : ''}
     </g>`;
   }).join('');
 
-  return `<svg viewBox="0 0 100 150" role="img" aria-label="خريطة عالم">
+  return `<svg viewBox="0 0 100 144" role="img" aria-label="خريطة عالم">
     <defs>
       <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
         <stop offset="0" stop-color="#0a0f15"/><stop offset="1" stop-color="#070a0e"/>
@@ -231,7 +231,7 @@ function mapSVG() {
     ${ROADS}
     ${places}
     ${others}
-    ${mePos ? `<g class="pme"><circle class="ring" cx="${mePos.x}" cy="${mePos.y}" r="3"/><circle cx="${mePos.x}" cy="${mePos.y}" r="3.1"/>${mePos.moving ? `<text x="${mePos.x}" y="${mePos.y - 4.6}" text-anchor="middle" font-size="2.4" fill="#e6b95f" font-family="inherit">${S.me.move_mode === 'taxi' ? '🚕' : '🚶'}</text>` : ''}</g>` : ''}
+    ${mePos ? `<g class="pme"><circle class="ring" cx="${mePos.x}" cy="${mePos.y}" r="3.4"/><circle cx="${mePos.x}" cy="${mePos.y}" r="3.4" stroke="#7a5c1f" stroke-width=".5"/>${mePos.moving ? `<text x="${mePos.x}" y="${mePos.y - 4.6}" text-anchor="middle" font-size="2.4" fill="#e6b95f" font-family="inherit">${S.me.move_mode === 'taxi' ? '🚕' : '🚶'}</text>` : ''}</g>` : ''}
   </svg>`;
 }
 
@@ -314,25 +314,30 @@ function viewLogin() {
   <p class="tiny muted" style="text-align:center;margin-top:14px">لسه معندكش حساب؟ <a href="#/signup" class="gold">افتح حساب</a></p>`;
 }
 
+function peopleHTML() {
+  if (!S.players.length) return `<div class="empty"><span class="em">👥</span>لسه انت لوحدك في عالم — ابعت اللينك لصحابك</div>`;
+  return S.players.map((p) => {
+    const ph = p.moving_to
+      ? `في الطريق لـ ${(S.places.find((x) => x.key === p.moving_to) || {}).name || ''}`
+      : ((S.places.find((x) => x.key === p.place) || {}).name || '');
+    return `<button class="item" data-player="${p.id}">
+      <div class="av">${esc((p.name || '?').slice(0, 1))}</div>
+      <div class="grow"><div class="t">${esc(p.name)} ${pin(p.tier)}</div><div class="s">${esc(p.job || '')} · ${esc(ph)}</div></div>
+      <div class="end tiny ${p.online ? 'green' : 'muted'}">${p.online ? 'موجود' : 'غايب'}</div>
+    </button>`;
+  }).join('');
+}
+
 function viewMap() {
   const me = S.me;
   if (!me) return viewWelcome();
   return `${header()}
   <div class="nowbar" id="nowbar"></div>
   <div class="mapwrap"><div id="mapbox">${mapSVG()}</div>
-    <div class="map-hint"><span>دوس على مكان تروحه</span><span>${S.players.length + 1} في العالم</span></div>
+    <div class="map-hint"><span>دوس على مكان تروحه</span><span id="pcount">${S.players.length + 1} في العالم</span></div>
   </div>
   <div class="sec-title"><h2>الناس في عالم</h2><span class="more">دوس على حد تعزمه</span></div>
-  <div class="list">
-    ${S.players.length ? S.players.map((p) => {
-      const ph = p.moving_to ? `في الطريق لـ ${(S.places.find((x) => x.key === p.moving_to) || {}).name || ''}` : ((S.places.find((x) => x.key === p.place) || {}).name || '');
-      return `<button class="item" data-player="${p.id}">
-        <div class="av">${esc((p.name || '?').slice(0, 1))}</div>
-        <div class="grow"><div class="t">${esc(p.name)} ${pin(p.tier)}</div><div class="s">${esc(p.job || '')} · ${esc(ph)}</div></div>
-        <div class="end tiny ${p.online ? 'green' : 'muted'}">${p.online ? 'موجود' : 'غايب'}</div>
-      </button>`;
-    }).join('') : `<div class="empty"><span class="em">👥</span>لسه انت لوحدك في عالم — ابعت اللينك لصحابك</div>`}
-  </div>`;
+  <div class="list" id="plist">${peopleHTML()}</div>`;
 }
 
 function viewMarket() {
@@ -663,7 +668,16 @@ async function refreshMap() {
     S.players = r.players || [];
     if (Number(r.invites_pending || 0) > S.invites) toast('وصلتك دعوة جديدة ✉️');
     S.invites = Number(r.invites_pending || 0);
-    if (location.hash === '#/map' || location.hash === '' || location.hash === '#/') paintMap();
+    if (location.hash === '#/map' || location.hash === '' || location.hash === '#/') {
+      paintMap();
+      const cnt = document.getElementById('pcount');
+      if (cnt) cnt.textContent = (S.players.length + 1) + ' في العالم';
+      const plist = document.getElementById('plist');
+      if (plist) {
+        plist.innerHTML = peopleHTML();
+        plist.querySelectorAll('.item[data-player]').forEach((n) => n.addEventListener('click', () => sheetPlayer(n.dataset.player)));
+      }
+    }
     const badge = document.querySelector('.badge');
     if (badge) badge.textContent = S.invites;
   } catch (e) { /* silent */ }
