@@ -500,7 +500,7 @@ function viewMap() {
   <div class="nowbar" id="nowbar"></div>
   <div class="ambrow"><button class="ambbtn${AMB.on ? ' on' : ''}" data-act="amb-toggle">${AMB.on ? '🔊 الصوت المحيط شغال' : '🔈 شغّل صوت المكان'}</button></div>
   ${eventCard()}
-  ${viewStoryCard()}
+  ${viewStoryCards()}
   ${me.place === 'tech' ? `<div class="card barentry techcard" data-act="tech-open">
     <div class="between"><div><div style="font-weight:800">مركز التكنولوجيا</div>
       <div class="tiny muted" style="margin-top:3px">وظايف تك · مشاريع بين اللاعبين</div></div>
@@ -1003,7 +1003,7 @@ async function act(name, el) {
       await loadEvent();
       app().innerHTML = viewEvent(); bind();
     } else if (name === 'story-choose') {
-      const r = await authed('al_story_choose', { p_choice: Number(el.dataset.idx) });
+      const r = await authed('al_story_choose', { p_key: el.dataset.key, p_choice: Number(el.dataset.idx) });
       S.me = r.me;
       toast(r.note || 'اخترت');
       await loadStory();
@@ -1465,12 +1465,10 @@ async function loadStory() {
   S.story = r;
 }
 
-function viewStoryCard() {
-  const d = S.story;
-  if (!d || !d.card) return '';
-  const c = d.card;
-  const picked = d.picked !== null && d.picked !== undefined;
-  const out = d.outcome || {};
+function viewStoryCard(c) {
+  if (!c) return '';
+  const picked = c.picked !== null && c.picked !== undefined;
+  const out = c.outcome || {};
   const tags = { drama: 'دراما', tragedy: 'مأساة', horror: 'رعب', action: 'أكشن', mafia: 'مافيا' };
   const delta = (v, label) => (v ? `<span class="pill ${v > 0 ? 't-ok' : 't-bad'}">${v > 0 ? '+' : ''}${v} ${label}</span>` : '');
   return `<div class="card story ${esc(c.kind)}">
@@ -1488,10 +1486,16 @@ function viewStoryCard() {
            </div>
          </div>`
       : `<div class="acts" style="margin-top:12px;display:flex;flex-direction:column;gap:8px">
-           ${(c.options || []).map((o, i) => `<button class="btn ghost" data-act="story-choose" data-idx="${i}">${esc(o)}</button>`).join('')}
+           ${(c.options || []).map((o, i) => `<button class="btn ghost" data-act="story-choose" data-key="${esc(c.key)}" data-idx="${i}">${esc(o)}</button>`).join('')}
          </div>
          <div class="tiny muted" style="margin-top:8px">كل اختيار ليه تمن — فلوس، صحة، سمعة، أو حرارة.</div>`}
   </div>`;
+}
+
+function viewStoryCards() {
+  const d = S.story;
+  if (!d || !d.cards || !d.cards.length) return '';
+  return d.cards.map(viewStoryCard).join('');
 }
 
 function viewEvent() {
