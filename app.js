@@ -2015,7 +2015,7 @@ async function vnoteStop(send) {
   try {
     const up = await fetch(SUPABASE_URL + '/storage/v1/object/voice/' + name, {
       method: 'POST',
-      headers: { apikey: KEY, Authorization: 'Bearer ' + KEY, 'Content-Type': 'audio/webm', 'x-upsert': 'false' },
+      headers: { apikey: KEY, Authorization: 'Bearer ' + KEY, 'Content-Type': 'audio/webm', 'x-upsert': 'false', 'cache-control': 'max-age=60' },
       body: blob,
     });
     if (!up.ok) throw new Error('الرفع فشل (' + up.status + ')');
