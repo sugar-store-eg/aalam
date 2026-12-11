@@ -1989,6 +1989,11 @@ function paintVnote() {
   } else {
     bar.innerHTML = `<button class="btn sm ghost" data-act="vnote-start" type="button">🎙️ فويس نوت</button>`;
   }
+  bar.querySelectorAll('[data-act]').forEach((n) => {
+    if (n.dataset.bound) return;
+    n.dataset.bound = '1';
+    n.addEventListener('click', (e) => { e.preventDefault(); act(n.dataset.act, n); });
+  });
 }
 
 async function vnoteStop(send) {
