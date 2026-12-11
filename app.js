@@ -613,7 +613,7 @@ function clothesCard() {
   if (!c) return '';
   const items = c.items || [];
   return `<div class="card" style="margin-top:12px">
-    <div class="between"><div><div style="font-weight:800">${ic('shirt')} محل الهدوم</div>
+    <div class="between"><div><div style="font-weight:800">${ic('shirt')} اللي بيتباع هنا</div>
       <div class="tiny muted" style="margin-top:3px">هدوم بتصرف عليها من ${esc(CUR.symbol)} — واللي بتشتريه بيفضل معاك</div></div>
       <span class="pill">${c.owned || 0} حاجة</span></div>
     <div class="wlist" style="margin-top:12px">
