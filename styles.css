@@ -301,11 +301,12 @@ button.item:active{transform:scale(.995)}
 .hero-map svg{width:100%;height:100%}
 
 /* ---------- شات ---------- */
-.chatbox{max-height:230px;overflow:auto;display:flex;flex-direction:column;gap:7px;padding:2px}
-.chat-row{display:flex;align-items:baseline;gap:7px;font-size:13px;line-height:1.5}
+.chatbox{max-height:280px;overflow:auto;display:flex;flex-direction:column;gap:7px;padding:2px}
+.chat-row{display:flex;align-items:baseline;gap:7px;font-size:13px;line-height:1.5;background:rgba(255,255,255,.035);border:1px solid rgba(255,255,255,.05);border-radius:13px;padding:8px 10px}
 .chat-row b{color:var(--gold);font-weight:700;flex:none;font-size:12.5px}
 .chat-row span{color:var(--ink2);word-break:break-word}
 .chat-row i{color:var(--muted);font-style:normal;font-size:10.5px;flex:none;margin-inline-start:auto}
+.chat-row.mine{background:rgba(232,189,104,.10);border-color:rgba(232,189,104,.22)}
 .chat-row.mine span{color:var(--ink);font-weight:600}
 .chatform{display:flex;gap:8px;margin-top:10px;align-items:center}
 .chatform input{flex:1;min-width:0}
