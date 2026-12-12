@@ -1408,6 +1408,26 @@ function sheetBuy(id) {
 }
 
 /* ---------------- actions ---------------- */
+async function sendOffer(id, amt) {
+  if (!amt || amt <= 0) { toast('اكتب عرضك', true); return; }
+  const out = document.getElementById('offer-reply');
+  const r = await authed('al_offer', { p_listing_id: Number(id), p_amount: amt });
+  S.me = r.me || S.me;
+  const col = r.status === 'accepted' ? 'var(--green)' : (r.status === 'refused' || r.status === 'blocked') ? 'var(--red)' : 'var(--gold)';
+  const head = r.status === 'accepted' ? 'اتفقنا' : r.status === 'countered' ? 'عرض مقابل' : r.status === 'blocked' ? 'سابك' : 'رفض';
+  if (out) {
+    out.innerHTML = `<div class="card" style="margin:0;padding:12px;border-color:${col}">
+      <div style="font-weight:800;color:${col}">${head}</div>
+      <div style="margin-top:5px">${esc(r.message || '')}</div>
+      ${r.status === 'accepted' ? `<div class="tiny muted" style="margin-top:6px">دفعت ${money(r.amount)} · البايع خد ${money(r.amount - r.fee)} بعد عمولة ${money(r.fee)}</div>
+        <div class="acts" style="margin-top:10px"><button class="btn primary" data-act="offer-done">تمام</button></div>` : ''}
+      ${r.status === 'countered' ? `<div class="acts" style="margin-top:10px">
+        <button class="btn primary" data-act="offer-accept" data-id="${id}" data-amt="${r.counter}">اقبل بـ ${money(r.counter)}</button>
+        <button class="btn ghost" data-close="1">بعدين</button></div>` : ''}
+    </div>`;
+  }
+}
+
 async function act(name, el) {
   const id = el.dataset.id, place = el.dataset.place, mode = el.dataset.mode, player = el.dataset.player;
   try {
@@ -1480,20 +1500,16 @@ async function act(name, el) {
       sheetOffer(el.dataset.id);
     } else if (name === 'offer-send') {
       const box = document.getElementById('offer-amount');
-      const amt = Number(box && box.value);
-      if (!amt || amt <= 0) { toast('اكتب عرضك', true); return; }
-      const r = await authed('al_offer', { p_listing_id: Number(el.dataset.id), p_amount: amt });
-      S.me = r.me || S.me;
-      const out = document.getElementById('offer-reply');
-      if (out) {
-        out.innerHTML = `<div class="card" style="margin:0;padding:10px;border-color:${r.status === 'accepted' ? 'var(--green)' : r.status === 'blocked' ? 'var(--red)' : 'var(--line)'}">
-          <div style="font-weight:700">${r.status === 'accepted' ? 'تم الاتفاق' : r.status === 'countered' ? 'عرض مقابل' : r.status === 'blocked' ? 'سابك' : 'رفض'}</div>
-          <div style="margin-top:4px">${esc(r.message || '')}</div>
-          ${r.status === 'countered' ? `<div class="tiny muted" style="margin-top:6px">لو عايز تقبل: ابعت ${money(r.counter)} تاني.</div>` : ''}
-          ${r.status === 'accepted' ? `<div class="tiny muted" style="margin-top:6px">دفعت ${money(r.amount)} · العمولة ${money(r.fee)}</div>` : ''}
-        </div>`;
-      }
-      if (r.status === 'accepted') { await loadMarket(); render(); }
+      await sendOffer(el.dataset.id, Number(box && box.value));
+    } else if (name === 'offer-accept') {
+      const box = document.getElementById('offer-amount');
+      if (box) box.value = el.dataset.amt;
+      await sendOffer(el.dataset.id, Number(el.dataset.amt));
+    } else if (name === 'offer-done') {
+      closeSheet();
+      await loadMarket();
+      app().innerHTML = viewMarket();
+      bind();
     } else if (name === 'speak') {
       speak(el.dataset.text || '');
     } else if (name === 'vnote-start') {
