@@ -456,3 +456,10 @@ button.item:active{transform:scale(.995)}
 .npcvoice{display:flex;flex-direction:column;gap:6px;margin-top:4px}
 .npcvoice .btn{width:auto;align-self:flex-start}
 .npcvoice .tiny{line-height:1.5}
+
+.route-wait{margin-top:16px;display:grid;gap:7px;min-height:80px}.route-wait span{color:var(--muted)}
+[aria-busy="true"]{opacity:.66;cursor:progress}
+button,.btn,.nav a{touch-action:manipulation}
+
+.hdr .app-back{display:inline-flex;align-items:center;justify-content:center;gap:2px;min-width:43px;width:auto;padding-inline:5px;white-space:nowrap}.app-back span{font-size:10px;font-weight:700}
+@media(max-width:385px){.hdr .app-back span{display:none}.hdr .app-back{min-width:34px}.hdr{gap:4px}}

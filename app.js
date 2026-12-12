@@ -50,7 +50,8 @@ const S = {
 const $ = (sel) => document.querySelector(sel);
 const app = () => $('#app');
 const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-const fmt = (n) => Number(n || 0).toLocaleString('en-US', { maximumFractionDigits: 2 });
+const numberFormat = new Intl.NumberFormat('en-US', {maximumFractionDigits:2});
+const fmt = (n) => numberFormat.format(Number(n || 0));
 let CUR = { name: 'دولاجنيه', symbol: 'دولاجنيه', name_ar: 'دولاجنيه', per_egp: 1 };
 const money = (n) => fmt(n) + ' ' + CUR.symbol;
 const egp = (n) => fmt(n) + ' ج.م';
@@ -83,16 +84,21 @@ function openSheet(html) {
   const sh = $('#sheet');
   sh.innerHTML = `<div class="scrim" data-close="1"></div><div class="body"><div class="grab"></div>${html}</div>`;
   sh.hidden = false;
-  sh.querySelectorAll('[data-close]').forEach((n) => n.addEventListener('click', closeSheet));
+
 }
 function closeSheet() { const sh = $('#sheet'); sh.hidden = true; sh.innerHTML = ''; }
 
 async function api(fn, body = {}) {
-  const r = await fetch(API + fn, {
+  let r;
+  try { r = await fetch(API + fn, {
     method: 'POST',
     headers: { apikey: KEY, Authorization: 'Bearer ' + KEY, 'Content-Type': 'application/json' },
     body: JSON.stringify(body),
-  });
+    signal: typeof AbortSignal.timeout === 'function' ? AbortSignal.timeout(12000) : undefined,
+  }); } catch (e) {
+    if (e.name === 'TimeoutError' || e.name === 'AbortError') throw new Error('الاتصال أخد وقت طويل. لو دي عملية بتغيّر حاجة، راجع النتيجة قبل ما تعيدها.');
+    throw new Error('الاتصال مش مستقر. راجع النتيجة قبل ما تعيد المحاولة.');
+  }
   const txt = await r.text();
   let data = null;
   try { data = txt ? JSON.parse(txt) : null; } catch (_) { }
@@ -157,6 +163,7 @@ function header() {
   return `<div class="hdr">
     <div class="brand"><span class="dot"></span>عالم</div>
     <div class="spacer"></div>
+    ${showBack() ? `<button type="button" class="iconbtn app-back" data-act="back" aria-label="رجوع"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14m-6-6 6 6-6 6"/></svg><span>رجوع</span></button>` : ''}
     ${m ? `<div class="chip">رصيدك <span class="amt" id="mechip">${money(m.balance)}</span></div>
     <button class="iconbtn" data-nav="#/board" aria-label="الترتيب">
       <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M8 4h8v5a4 4 0 0 1-8 0V4Z"/><path d="M8 6H5v2a3 3 0 0 0 3 3M16 6h3v2a3 3 0 0 1-3 3"/><path d="M12 13v4M9 20h6"/></svg>
@@ -438,7 +445,7 @@ function mapSVG(opts) {
 function paintMap() {
   const box = document.getElementById('mapbox');
   if (!box) return;
-  box.innerHTML = mapSVG();
+  setWhileIdle(box, mapSVG());
   const me = S.me;
   if (!me) return;
   const now = document.getElementById('nowbar');
@@ -866,12 +873,12 @@ function viewMap() {
   if (!me) return viewWelcome();
   return `${header()}
   <div class="nowbar" id="nowbar"></div>
-  <div class="ambrow"><button class="ambbtn${AMB.on ? ' on' : ''}" data-act="amb-toggle">${AMB.on ? '🔊 الصوت المحيط شغال' : '🔈 شغّل صوت المكان'}</button></div>
-  ${eventCard()}
-  ${(S.home && (S.home.late || S.home.homeless)) ? homeCard() : ''}
-  ${awayCard()}
-  ${viewStoryCards()}
-  ${worshipStrip()}
+  <div class="ambrow"><button class="ambbtn" data-act="sound-off">صوت المكان: مقفول</button></div>
+  <div id="map-event">${eventCard()}</div>
+  <div id="map-home">${(S.home && (S.home.late || S.home.homeless)) ? homeCard() : ''}</div>
+  <div id="map-away">${awayCard()}</div>
+  <div id="map-story">${viewStoryCards()}</div>
+  <div id="map-worship">${worshipStrip()}</div>
   ${VOICE_LIVE ? `<div class="card voiceentry" data-act="voice-open">
     <div class="between"><div><div style="font-weight:800">🎙️ غرف الصوت</div>
       <div class="tiny muted" style="margin-top:3px">اتكلم مع الناس بصوت متغيّر</div></div>
@@ -887,7 +894,7 @@ function viewMap() {
       <div class="tiny muted" style="margin-top:3px">بضاعة ممنوعة · سعر أعلى · خطر أعلى</div></div>
       <span class="btn sm ghost">ادخل</span></div>
   </div>` : ''}
-  ${missionsHTML()}
+  <div id="map-missions">${missionsHTML()}</div>
   <div class="mapwrap"><div id="mapbox">${mapSVG()}</div>
     <div class="map-hint"><span>دوس على مكان تروحه</span><span id="pcount">${S.players.length + 1} في العالم</span></div>
   </div>
@@ -1429,48 +1436,63 @@ async function sendOffer(id, amt) {
 }
 
 async function act(name, el) {
+  const route = location.hash, version = renderVersion;
+  const onSameView = () => location.hash === route && renderVersion === version;
   const id = el.dataset.id, place = el.dataset.place, mode = el.dataset.mode, player = el.dataset.player;
   try {
-    if (name === 'faith-sheet') {
+    if (name === 'back') {
+      goAppBack();
+    } else if (name === 'faith-sheet') {
       await loadWorship();
+      if (!onSameView()) return;
       sheetFaith();
     } else if (name === 'set-faith') {
       const r = await authed('al_set_faith', { p_faith: el.dataset.faith });
+      if (!onSameView()) return;
       S.worship = r; S.me = r.me || S.me;
       closeSheet();
       toast('مسارك: ' + (r.faith ? r.faith.name : ''));
       await loadWorship(); await loadWActs(); await loadKuttab();
+      if (!onSameView()) return;
       rerender();
     } else if (name === 'set-rel') {
       const r = await authed('al_set_religiosity', { p_level: el.dataset.rel });
+      if (!onSameView()) return;
       S.worship = r; S.me = r.me || S.me;
       await loadKuttab();
+      if (!onSameView()) return;
       toast('درجة الالتزام: ' + ((RELIGIOSITY[el.dataset.rel] || {}).name || ''));
       rerender();
     } else if (name === 'pray') {
       const r = await authed('al_pray', {});
+      if (!onSameView()) return;
       S.worship = r; S.me = r.me || S.me;
       toast(r.done_msg || 'خلصت');
       await loadWActs();
+      if (!onSameView()) return;
       rerender();
     } else if (name === 'wact') {
       const r = await authed('al_worship_act_do', { p_key: el.dataset.key, p_choice: Number(el.dataset.idx) });
+      if (!onSameView()) return;
       S.wacts = r.acts || []; S.me = r.me || S.me;
       toast(r.note || 'خلصت');
       rerender();
     } else if (name === 'bank-move') {
       const r = await authed('al_bank_move', { p_amount: Number(el.dataset.amount), p_dir: el.dataset.dir });
+      if (!onSameView()) return;
       S.money = { cash: r.cash, bank: r.bank, total: r.total };
       S.me = r.me || S.me;
       toast((el.dataset.dir === 'in' ? 'ودعت ' : 'سحبت ') + money(r.moved));
-      await loadBank(); render();
+      await loadBank(); if (onSameView()) render();
     } else if (name === 'clothes-buy') {
       const r = await authed('al_clothes_buy', { p_item: el.dataset.item });
+      if (!onSameView()) return;
       S.clothes = r; S.me = r.me || S.me;
       toast('اشتريت ' + r.bought + ' بـ' + money(r.paid));
       rerender();
     } else if (name === 'study') {
       const r = await authed('al_study', {});
+      if (!onSameView()) return;
       S.kuttab = r; S.me = r.me || S.me;
       toast(r.msg || 'خلصت الحلقة');
       rerender();
@@ -1478,23 +1500,29 @@ async function act(name, el) {
       sheetPlace(el.dataset.place);
     } else if (name === 'mission-claim') {
       const r = await authed('al_mission_claim', { p_kind: el.dataset.kind });
+      if (!onSameView()) return;
       S.me = r.me;
       toast('خدت ' + money(r.reward) + ' على المهمة');
       await loadMissions();
+      if (!onSameView()) return;
       app().innerHTML = viewMap(); bind(); paintMap();
     } else if (name === 'event-open') {
       location.hash = '#/event';
     } else if (name === 'event-choose') {
       const r = await authed('al_event_choose', { p_choice: Number(el.dataset.idx) });
+      if (!onSameView()) return;
       S.me = r.me;
       toast(r.label + ' · ' + (r.delta >= 0 ? '+' : '') + Math.round(r.delta));
       await loadEvent();
+      if (!onSameView()) return;
       app().innerHTML = viewEvent(); bind();
     } else if (name === 'event-join') {
       const r = await authed('al_event_join', {});
+      if (!onSameView()) return;
       S.me = r.me;
       toast('دخلت ' + r.title + ' — نتيجتك ' + Math.round(r.score));
       await loadEvent();
+      if (!onSameView()) return;
       app().innerHTML = viewEvent(); bind();
     } else if (name === 'offer') {
       sheetOffer(el.dataset.id);
@@ -1508,10 +1536,9 @@ async function act(name, el) {
     } else if (name === 'offer-done') {
       closeSheet();
       await loadMarket();
+      if (!onSameView()) return;
       app().innerHTML = viewMarket();
       bind();
-    } else if (name === 'speak') {
-      speak(el.dataset.text || '');
     } else if (name === 'vnote-start') {
       await vnoteStart();
     } else if (name === 'vnote-stop') {
@@ -1531,14 +1558,17 @@ async function act(name, el) {
         if (dmForm) await sheetDM(Number(dmForm.dataset.other));
       } else {
         await loadChat();
+      if (!onSameView()) return;
         const box = document.getElementById('chatbox');
         if (box) box.innerHTML = chatHTML();
       }
     } else if (name === 'home-pay') {
       const r = await authed('al_home_pay', {});
+      if (!onSameView()) return;
       S.me = r.me;
       toast('اتسدد — البيت في أمان لحد ' + String(r.paid_until).slice(0, 10));
       await loadHome();
+      if (!onSameView()) return;
       render();
     } else if (name === 'away-close') {
       S.away = null;
@@ -1555,14 +1585,17 @@ async function act(name, el) {
       sheetVoiceConsent(Number(id), el.dataset.name, S.voiceCode || '');
     } else if (name === 'voice-close-room') {
       await authed('al_voice_close', { p_room: Number(id) });
+      if (!onSameView()) return;
       voiceHardStop();
       S.voiceCode = '';
       const lst = await authed('al_voice_list', {});
+      if (!onSameView()) return;
       S.voiceList = lst; S.me = lst.me;
       toast('الغرفة اتقفلت');
       app().innerHTML = viewVoice(); bind();
     } else if (name === 'voice-to-chat') {
       await voiceLeave();
+      if (!onSameView()) return;
       location.hash = '#/place/' + ((S.me && S.me.place) || 'cafe');
     } else if (name === 'voice-copy') {
       const code = S.voiceCode || ((S.voiceList && (S.voiceList.rooms || []).find((r) => r.is_host) || {}).code) || '';
@@ -1572,6 +1605,7 @@ async function act(name, el) {
     } else if (name === 'voice-leave') {
       await voiceLeave();
       const r = await authed('al_voice_list', {});
+      if (!onSameView()) return;
       S.voiceList = r; S.me = r.me;
       app().innerHTML = viewVoice(); bind();
     } else if (name === 'voice-mute') {
@@ -1593,37 +1627,47 @@ async function act(name, el) {
       app().innerHTML = viewVoice(); bind();
     } else if (name === 'story-choose') {
       const r = await authed('al_story_choose', { p_key: el.dataset.key, p_choice: Number(el.dataset.idx) });
+      if (!onSameView()) return;
       S.me = r.me;
       toast(r.note || 'اخترت');
       await loadStory();
+      if (!onSameView()) return;
       app().innerHTML = viewMap(); bind(); paintMap();
     } else if (name === 'tech-join') {
       const r = await authed('al_job_change', { p_job: el.dataset.key });
+      if (!onSameView()) return;
       S.me = r.me;
       toast('بقيت ' + r.job + ' 💻');
       await loadTech();
+      if (!onSameView()) return;
       app().innerHTML = viewTech(); bind();
     } else if (name === 'proj-take') {
       const r = await authed('al_proj_take', { p_id: Number(id) });
+      if (!onSameView()) return;
       S.me = r.me;
       toast('خدت المشروع — سلّمه في المعاد');
       await loadTech();
+      if (!onSameView()) return;
       app().innerHTML = viewTech(); bind();
     } else if (name === 'proj-deliver') {
       const r = await authed('al_proj_deliver', { p_id: Number(id) });
+      if (!onSameView()) return;
       S.me = r.me;
       toast('اتسلم — نزلك ' + money(r.net) + ' بعد العمولة');
       await loadTech();
+      if (!onSameView()) return;
       app().innerHTML = viewTech(); bind();
     } else if (name === 'proj-cancel') {
       const r = await authed('al_proj_cancel', { p_id: Number(id) });
+      if (!onSameView()) return;
       S.me = r.me;
       toast('اتلغى ورجعتلك الفلوس');
       await loadTech();
+      if (!onSameView()) return;
       app().innerHTML = viewTech(); bind();
-    } else if (name === 'amb-toggle') {
-      ambToggle();
-      app().innerHTML = viewMap(); bind(); paintMap();
+    } else if (name === 'sound-off') {
+      stopPlaceAudio();
+      toast('صوت المكان مقفول. تشغيله متوقف مؤقتًا.');
     } else if (name === 'bl-buy' || name === 'bl-sell') {
       const key = el.dataset.key;
       const r = name === 'bl-buy'
@@ -1632,6 +1676,7 @@ async function act(name, el) {
       S.me = r.me;
       toast(name === 'bl-buy' ? 'اشتريت — الحرارة زادت' : 'بعت — الحرارة زادت');
       await loadBL();
+      if (!onSameView()) return;
       app().innerHTML = viewBL(); bind();
     } else if (name === 'voice-open') {
       location.hash = '#/voice';
@@ -1641,41 +1686,48 @@ async function act(name, el) {
       location.hash = '#/bl';
     } else if (name === 'board') {
       await loadBoard(el.dataset.kind);
+      if (!onSameView()) return;
       app().innerHTML = viewBoard(); bind();
     } else if (name === 'dm') {
       closeSheet();
       await sheetDM(player);
     } else if (name === 'eat') {
       const r = await authed('al_eat', {});
+      if (!onSameView()) return;
       S.me = r.me;
       toast('أكلت وارتاح — جوعك اتظبط');
       render();
     } else if (name === 'treat') {
       const r = await authed('al_treat', {});
+      if (!onSameView()) return;
       S.me = r.me;
       toast('اتعالجت — صحتك رجعت ١٠٠');
       render();
     } else if (name === 'arrest') {
       const r = await authed('al_arrest', { p_crime_id: Number(id) });
+      if (!onSameView()) return;
       S.me = r.me;
       toast('قبضت عليه — خدت ' + money(r.reward));
-      await loadCrimes(); render();
+      await loadCrimes(); if (onSameView()) render();
+      if (!onSameView()) return;
     } else if (name === 'rob') {
       const r = await authed('al_rob', { p_target_id: Number(player) });
+      if (!onSameView()) return;
       S.me = r.me;
       closeSheet();
       if (r.ok) toast('نجحت — خدت ' + money(r.amount) + ' 😈');
       else toast('فشلت والراجل شافك — صحتك وسمعتك نزلوا', true);
-      if (location.hash !== '#/map') location.hash = '#/map'; else { await refreshMap(); paintMap(); }
+      if (onSameView()) { await refreshMap(); if(onSameView()) paintMap(); }
     } else if (name === 'place-sheet') {
       sheetPlace(place);
     } else if (name === 'travel') {
       closeSheet();
       const r = await authed('al_move', { p_place: place, p_mode: mode });
+      if (!onSameView()) return;
       S.me = r.me;
       toast(mode === 'taxi' ? `عربية وصلت بعد ${r.seconds} ثانية · دفعت ${money(r.cost)}` : `ماشي… هتوصل بعد ${r.seconds} ثانية`);
-      if (location.hash !== '#/map') location.hash = '#/map'; else { paintMap(); }
-      setTimeout(refreshMap, 1500);
+      if (onMapRoute()) paintMap();
+      else if (onSameView()) render();
     } else if (name === 'enter') {
       closeSheet();
       const key = place;
@@ -1685,16 +1737,21 @@ async function act(name, el) {
       else location.hash = '#/place/' + key;
     } else if (name === 'invite') {
       await authed('al_invite', { p_to_id: Number(player), p_place: place, p_note: '' });
+      if (!onSameView()) return;
       closeSheet();
       toast('الدعوة اتبعتت ✉️');
     } else if (name === 'inv-accept') {
       await authed('al_respond', { p_invite_id: Number(id), p_accept: true });
+      if (!onSameView()) return;
       toast('تمام، هتلاقيه في ' + (placePos(el.dataset.place) || { p: {} }).p.name);
-      await loadInvites(); render();
+      await loadInvites(); if (onSameView()) render();
+      if (!onSameView()) return;
     } else if (name === 'inv-decline') {
       await authed('al_respond', { p_invite_id: Number(id), p_accept: false });
+      if (!onSameView()) return;
       toast('رديت بالرفض');
-      await loadInvites(); render();
+      await loadInvites(); if (onSameView()) render();
+      if (!onSameView()) return;
     } else if (name === 'sell') {
       sheetSell();
     } else if (name === 'buy') {
@@ -1702,38 +1759,49 @@ async function act(name, el) {
     } else if (name === 'buy-confirm') {
       closeSheet();
       const r = await authed('al_buy', { p_listing_id: Number(id) });
+      if (!onSameView()) return;
       S.me = r.me;
       toast('اتحجزت في الضمان — روح «طلباتي» لما تستلم');
       await Promise.all([loadMarket(), loadOrders(), loadMe()]);
+      if (!onSameView()) return;
       render();
     } else if (name === 'confirm') {
       const r = await authed('al_confirm', { p_order_id: Number(id) });
+      if (!onSameView()) return;
       S.me = r.me;
       toast('تم — البايع قبض ' + money(r.seller_got) + ' بعد عمولة ' + money(r.fee));
       await Promise.all([loadOrders(), loadMe(), loadMarket()]);
+      if (!onSameView()) return;
       render();
     } else if (name === 'cancel-order') {
       await authed('al_cancel_order', { p_order_id: Number(id) });
+      if (!onSameView()) return;
       toast('اتلغى ورجعت الفلوس');
       await Promise.all([loadOrders(), loadMe(), loadMarket()]);
+      if (!onSameView()) return;
       render();
     } else if (name === 'cancel-listing') {
       await authed('al_cancel_listing', { p_listing_id: Number(id) });
+      if (!onSameView()) return;
       toast('شيلت الحاجة من السوق');
-      await loadMarket(); render();
+      await loadMarket(); if (onSameView()) render();
     } else if (name === 'nudge') {
       toast('المشتري لسه ما أكدش الاستلام');
     } else if (name === 'rate') {
       const r = await authed('al_rate', { p_order_id: Number(id), p_stars: Number(el.dataset.stars) });
+      if (!onSameView()) return;
       toast('شكرًا — سمعته بقت ' + r.seller_rep + '/100');
-      await loadOrders(); render();
+      await loadOrders(); if (onSameView()) render();
+      if (!onSameView()) return;
     } else if (name === 'repay') {
       const r = await authed('al_loan_pay', {});
+      if (!onSameView()) return;
       S.me = r.me;
       toast(r.closed ? 'سدّدت السلفة كلها — سمعتك زادت' : 'دفعت قسط ' + money(r.paid));
-      await loadBank(); render();
+      await loadBank(); if (onSameView()) render();
     } else if (name === 'work') {
       const r = await authed('al_work', {});
+      if (!onSameView()) return;
       S.me = r.me;
       toast('قبضت ' + money(r.gain) + ' من شغلك 💼');
       render();
@@ -1855,22 +1923,6 @@ function endIntro() {
   if (el) el.remove();
 }
 
-function voiceDeepLink() {
-  const m = location.search.match(/[?&]v=([A-Za-z0-9]+)/);
-  if (!m || !S.token) return;
-  const code = m[1].toUpperCase();
-  if (sessionStorage.getItem('aalam_vdeep') === code) return;
-  sessionStorage.setItem('aalam_vdeep', code);
-  (async () => {
-    try {
-      const r = await authed('al_voice_join_code', { p_code: code });
-      S.voiceCode = code;
-      location.hash = '#/voice';
-      setTimeout(() => sheetVoiceConsent(r.room_id, r.name, code), 600);
-    } catch (e) { toast(e.message, true); }
-  })();
-}
-
 function maybeIntro() {
   if (!S.token || !S.me) return;
   if (localStorage.getItem('aalam_onb') === 'done') return;
@@ -1880,100 +1932,10 @@ function maybeIntro() {
 }
 
 
-/* ---------------- الصوت المحيط ---------------- */
-const AMB = {
-  on: localStorage.getItem('aalam_amb') === 'on',
-  ctx: null, master: null, nodes: [], timer: null, place: null,
-};
-
-const AMB_PROFILES = {
-  bar:     { hum: 62,  humGain: 0.05, noise: 520,  q: 0.7,  noiseGain: 0.035, blip: [520, 780], every: 6500 },
-  cafe:    { hum: 90,  humGain: 0.02, noise: 900,  q: 0.5,  noiseGain: 0.05,  blip: [1200, 1600], every: 5200 },
-  hospital:{ hum: 120, humGain: 0.015, noise: 400, q: 1.2,  noiseGain: 0.02,  blip: [880, 880], every: 4200 },
-  market:  { hum: 110, humGain: 0.02, noise: 1400, q: 0.4,  noiseGain: 0.045, blip: [700, 900], every: 3800 },
-  police:  { hum: 70,  humGain: 0.03, noise: 300,  q: 1.0,  noiseGain: 0.02,  blip: [600, 600], every: 7000 },
-  airport: { hum: 85,  humGain: 0.02, noise: 700,  q: 0.6,  noiseGain: 0.04,  blip: [440, 660], every: 6000 },
-  default: { hum: 95,  humGain: 0.015, noise: 600, q: 0.6,  noiseGain: 0.025, blip: [500, 700], every: 8000 },
-};
-
-function ambStop() {
-  if (AMB.timer) { clearInterval(AMB.timer); AMB.timer = null; }
-  AMB.nodes.forEach((n) => { try { n.stop ? n.stop() : n.disconnect(); } catch (e) { } });
-  AMB.nodes = [];
-  if (AMB.master) { try { AMB.master.disconnect(); } catch (e) { } AMB.master = null; }
-  AMB.place = null;
+/* Ambient audio and NPC read-aloud are paused. Never restore previous playback. */
+function stopPlaceAudio() {
+  try { window.speechSynthesis?.cancel(); } catch (_) {}
 }
-
-function ambStart(place) {
-  const prof = AMB_PROFILES[place] || AMB_PROFILES.default;
-  try {
-    if (!AMB.ctx) AMB.ctx = new (window.AudioContext || window.webkitAudioContext)();
-    if (AMB.ctx.state === 'suspended') AMB.ctx.resume();
-  } catch (e) { return; }
-  ambStop();
-  const ctx = AMB.ctx;
-  const master = ctx.createGain();
-  master.gain.value = 0.9;
-  master.connect(ctx.destination);
-  AMB.master = master;
-
-  // طبقة تحت خفيفة
-  const osc = ctx.createOscillator();
-  osc.type = 'sine';
-  osc.frequency.value = prof.hum;
-  const og = ctx.createGain();
-  og.gain.value = prof.humGain;
-  osc.connect(og); og.connect(master);
-  osc.start();
-  AMB.nodes.push(osc, og);
-
-  // ضوضاء مفلترة
-  const len = ctx.sampleRate * 2;
-  const buf = ctx.createBuffer(1, len, ctx.sampleRate);
-  const d = buf.getChannelData(0);
-  let last = 0;
-  for (let i = 0; i < len; i++) { const w = Math.random() * 2 - 1; last = (last + 0.02 * w) / 1.02; d[i] = last * 3.5; }
-  const src = ctx.createBufferSource();
-  src.buffer = buf; src.loop = true;
-  const flt = ctx.createBiquadFilter();
-  flt.type = 'bandpass'; flt.frequency.value = prof.noise; flt.Q.value = prof.q;
-  const ng = ctx.createGain();
-  ng.gain.value = prof.noiseGain;
-  src.connect(flt); flt.connect(ng); ng.connect(master);
-  src.start();
-  AMB.nodes.push(src, flt, ng);
-
-  // نقرات متفرقة
-  AMB.timer = setInterval(() => {
-    if (!AMB.ctx || AMB.ctx.state !== 'running') return;
-    const f = prof.blip[Math.floor(Math.random() * prof.blip.length)] * (0.9 + Math.random() * 0.25);
-    const o = AMB.ctx.createOscillator();
-    o.type = 'triangle'; o.frequency.value = f;
-    const g = AMB.ctx.createGain();
-    const t = AMB.ctx.currentTime;
-    g.gain.setValueAtTime(0.0001, t);
-    g.gain.exponentialRampToValueAtTime(0.05, t + 0.02);
-    g.gain.exponentialRampToValueAtTime(0.0001, t + 0.35);
-    o.connect(g); g.connect(AMB.master);
-    o.start(t); o.stop(t + 0.4);
-  }, prof.every);
-
-  AMB.place = place;
-}
-
-function ambSync(place) {
-  if (!AMB.on) { ambStop(); return; }
-  if (AMB.place === place && AMB.ctx && AMB.ctx.state === 'running') return;
-  ambStart(place);
-}
-
-function ambToggle() {
-  AMB.on = !AMB.on;
-  localStorage.setItem('aalam_amb', AMB.on ? 'on' : 'off');
-  if (AMB.on) { ambSync((S.me && S.me.place) || 'default'); toast('الصوت المحيط اتفتح'); }
-  else { ambStop(); toast('الصوت المحيط اتقفل'); }
-}
-
 
 /* ---------------- مركز التكنولوجيا ---------------- */
 async function loadTech() {
@@ -2338,7 +2300,7 @@ function viewVoice() {
     <div style="font-weight:700;font-size:14px">عندك كود غرفة؟</div>
     <div class="tiny muted" style="margin-top:4px">الدخول بالكود بس — الغرف مش ظاهرة لحد.</div>
     <form id="f-vcode" style="margin-top:10px">
-      <input name="code" placeholder="الكود (٦ حروف)" maxlength="8" style="text-transform:uppercase" required>
+      <input name="code" value="${esc(S.voiceLinkCode || '')}" placeholder="الكود (٦ حروف)" maxlength="8" style="text-transform:uppercase" required>
       <button class="btn primary" type="submit" style="margin-top:10px;width:100%">ادخل الغرفة</button>
     </form>
   </div>
@@ -2641,38 +2603,17 @@ async function loadDMs() {
   S.dmUnread = Number(r.unread || 0);
 }
 
-let VOICES = [];
-function loadVoices() { try { VOICES = window.speechSynthesis ? window.speechSynthesis.getVoices() : []; } catch (e) { VOICES = []; } }
-if (window.speechSynthesis) {
-  loadVoices();
-  window.speechSynthesis.onvoiceschanged = loadVoices;
-}
-function speak(text) {
-  if (!text) return;
-  if (!window.speechSynthesis) { toast('المتصفح ده مش بيدعم الصوت', true); return; }
-  try {
-    const u = new SpeechSynthesisUtterance(text);
-    const ar = VOICES.find((v) => /ar[-_]EG/i.test(v.lang)) || VOICES.find((v) => /^ar/i.test(v.lang));
-    if (ar) u.voice = ar;
-    u.lang = ar ? ar.lang : 'ar-EG';
-    u.rate = 0.98;
-    u.pitch = 1;
-    window.speechSynthesis.cancel();
-    window.speechSynthesis.speak(u);
-  } catch (e) { toast('مش قادر أشغّل الصوت', true); }
-}
-
 function chatHTML() {
   if (!S.chat.length) return '<div class="empty tiny" style="padding:14px">لسه محدش اتكلم — ابدأ انت</div>';
   return S.chat.map((m) => `<div class="chat-row${S.me && m.player_id === S.me.id ? ' mine' : ''}">
-    <b>${esc(m.name)}${m.npc ? ' <span class="pill" style="font-size:9px;padding:1px 6px">ساكن</span>' : ''}</b><span>${m.voice
-      ? `<span class="npcvoice"><button class="btn sm ghost" data-act="speak" data-text="${esc(m.body)}">${ic('chat', 14)} اسمع</button><span class="tiny muted">${esc(m.body)}</span></span>`
-      : esc(m.body)}${vnoteBubble(m.media)}</span><i>${clock(m.created_at)}</i></div>`).join('');
+    <b>${esc(m.name)}${m.npc ? ' <span class="pill" style="font-size:9px;padding:1px 6px">ساكن</span>' : ''}</b><span>${esc(m.body)}${vnoteBubble(m.media)}</span><i>${clock(m.created_at)}</i></div>`).join('');
 }
 
 async function sheetDM(id) {
+  const route = location.hash, version = renderVersion;
   const r = await authed('al_dm_list', { p_other_id: Number(id) });
   S.me = r.me;
+  if (location.hash !== route || renderVersion !== version) return;
   const o = r.other;
   const body = (msgs) => msgs.length
     ? msgs.map((m) => `<div class="chat-row${m.mine ? ' mine' : ''}"><span>${esc(m.body)}${vnoteBubble(m.media)}</span><i>${clock(m.created_at)}</i></div>`).join('')
@@ -2725,43 +2666,30 @@ async function loadNPCs() {
   catch (e) { }
 }
 
+const onMapRoute = () => ['', '#/', '#/map'].includes(location.hash);
+let mapRefreshBusy = false;
 async function refreshMap() {
-  if (!S.token) return;
+  if (!S.token || mapRefreshBusy || document.hidden) return;
+  const route = location.hash;
+  mapRefreshBusy = true;
   try {
     const r = await authed('al_map', {});
-    S.me = r.me;
-    S.places = r.places || [];
-    S.players = r.players || [];
+    if (location.hash !== route) return;
+    applyMap(r);
     await loadNPCs();
-    if (Number(r.invites_pending || 0) > S.invites) toast('وصلتك دعوة جديدة ✉️');
-    S.invites = Number(r.invites_pending || 0);
-    if (Date.now() - (S.missAt || 0) > 20000) {
-      try {
-        await loadMissions();
-        const mb = document.getElementById('missbox');
-        if (mb && (location.hash === '#/map' || location.hash === '' || location.hash === '#/')) {
-          const holder = mb.parentElement;
-          const tmp = document.createElement('div');
-          tmp.innerHTML = missionsHTML();
-          if (tmp.firstElementChild) holder.replaceChild(tmp.firstElementChild, mb);
-          bind();
-        }
-      } catch (e) { }
-    }
-    if (location.hash === '#/map' || location.hash === '' || location.hash === '#/') {
-      ambSync(r.me && r.me.place || 'default');
-      paintMap();
-      const cnt = document.getElementById('pcount');
-      if (cnt) cnt.textContent = (S.players.length + 1) + ' في العالم';
-      const plist = document.getElementById('plist');
-      if (plist) {
-        plist.innerHTML = peopleHTML();
-        plist.querySelectorAll('.item[data-player]').forEach((n) => n.addEventListener('click', () => sheetPlayer(n.dataset.player)));
-      }
-    }
-    const badge = document.querySelector('.badge');
+    if (location.hash !== route || !onMapRoute()) return;
+    paintMap();
+    const cnt = $('#pcount');
+    if (cnt) cnt.textContent = (S.players.length + 1) + ' في العالم';
+    if ($('#plist')) setWhileIdle($('#plist'), peopleHTML());
+    const badge = $('.badge');
     if (badge) badge.textContent = S.invites;
-  } catch (e) { /* silent */ }
+  } catch (_) {} finally { mapRefreshBusy = false; }
+}
+function applyMap(r) {
+  S.me = r.me; S.places = r.places || []; S.players = r.players || [];
+  if (Number(r.invites_pending || 0) > S.invites && S.invites) toast('وصلتك دعوة جديدة');
+  S.invites = Number(r.invites_pending || 0);
 }
 
 async function loadMarket() {
@@ -2792,13 +2720,61 @@ function stopLoops() {
 }
 
 /* ---------------- router ---------------- */
+const routeTrail = [];
+let trailCurrent, goingBack = false;
+function currentRoute() { return location.hash || (S.token ? '#/map' : '#/welcome'); }
+function showBack() { return !['#/map','#/welcome','#/'].includes(currentRoute()) || routeTrail.length > 0; }
+function trackRoute(hash) {
+  if (hash === trailCurrent) return;
+  if (goingBack) goingBack = false;
+  else if (trailCurrent) {
+    if (routeTrail.at(-1) === hash) routeTrail.pop();
+    else routeTrail.push(trailCurrent);
+  }
+  trailCurrent = hash;
+}
+function goAppBack() {
+  if (goingBack) return;
+  const from = currentRoute();
+  let target;
+  while (routeTrail.length && (!target || target === from)) target = routeTrail.pop();
+  if (!target || target === from) target = S.token ? '#/map' : '#/welcome';
+  if (target === from) return;
+  goingBack = true; location.hash = target;
+}
+
+let renderVersion = 0;
+let renderedHash;
+let pressUntil = 0;
+let pressTarget = null;
+function setWhileIdle(node, html) {
+  if (!node) return;
+  clearTimeout(node._paintTimer);
+  if (node._paint === html) return;
+  if ((pressTarget && node.contains(pressTarget)) || Date.now() < pressUntil) {
+    node._paintTimer = setTimeout(() => { if (node.isConnected) setWhileIdle(node,html); }, 500);
+    return;
+  }
+  node.innerHTML = html;
+  node._paint = html;
+}
+function stageRoute(page) {
+  const label = ({map:'الخريطة',market:'السوق',bank:'البنك',orders:'طلباتي',me:'أنا',board:'الترتيب',event:'الحدث',tech:'مركز التكنولوجيا',bl:'السوق السودة',place:'المكان',dms:'الرسايل',invites:'الدعوات',notices:'الإشعارات',voice:'الصوت',signup:'حساب جديد',login:'الدخول'})[page] || 'عالم';
+  app().innerHTML = `${header()}<div class="card route-wait" role="status" aria-live="polite"><b>${label}</b><span>لحظة، الصفحة بتفتح…</span></div>${S.token ? nav() : ''}`;
+  if (window.scrollY) window.scrollTo(0,0);
+}
+
 async function render() {
   if (location.hash.indexOf('#/voice') === -1 && VOICE.room) { voiceLeave(); }
-  const hash = location.hash || (S.token ? '#/map' : '#/welcome');
+  const hash = currentRoute();
+  trackRoute(hash);
   const parts = hash.replace(/^#\//, '').split('/');
   const page = parts[0] || (S.token ? 'map' : 'welcome');
 
+  const revision = ++renderVersion;
+  const current = () => revision === renderVersion && hash === (location.hash || (S.token ? '#/map' : '#/welcome'));
   stopLoops();
+  if (renderedHash !== hash) { closeSheet(); stageRoute(page); renderedHash = hash; }
 
   if (!S.token && !['welcome', 'signup', 'login'].includes(page)) {
     app().innerHTML = viewWelcome(); bind(); return;
@@ -2807,56 +2783,62 @@ async function render() {
   try {
     if (page === 'welcome') {
       if (!S.places.length) { try { S.places = await api('al_places_list'); } catch (e) { } }
+      if (!current()) return;
       app().innerHTML = viewWelcome(); bind(); return;
     }
     if (page === 'signup') {
       if (!S.jobs) S.jobs = await api('al_jobs_list');
+      if (!current()) return;
       app().innerHTML = viewSignup(); bind(); return;
     }
     if (page === 'login') {
+      if (!current()) return;
       app().innerHTML = viewLogin(); bind(); return;
     }
 
     if (page === 'map') {
-      await refreshMap();
-      try { await loadEvent(); } catch (e) { }
-      try { await loadMissions(); } catch (e) { }
-      try { await loadStory(); } catch (e) { }
-      try { await loadAway(); } catch (e) { }
-      try { await loadHome(); } catch (e) { }
-      try { await loadCurrency(); } catch (e) { }
-      try { await loadWorship(); } catch (e) { }
-      try { await settleDeeds(); } catch (e) { }
-      if (!S.me) { app().innerHTML = viewWelcome(); bind(); return; }
-      app().innerHTML = viewMap(); bind();
-      paintMap();
-      setTimeout(maybeIntro, 400);
-      setTimeout(voiceDeepLink, 900);
-      S.mapTimer = setInterval(refreshMap, 5000);
-      S.paintTimer = setInterval(paintMap, 900);
+      // Map and navigation are ready after one request; other cards are independent.
+      const r = await authed('al_map', {});
+      if (!current()) return;
+      applyMap(r);
+      app().innerHTML = viewMap(); bind(); paintMap();
+      performance.mark('aalam-map-ready');
+      maybeIntro();
+      S.mapTimer = setInterval(refreshMap, 12000);
+      S.paintTimer = setInterval(() => { if (!document.hidden && (S.me?.moving_to || S.players.some(p=>p.moving_to) || S.npcs.some(n=>n.moving_to))) paintMap(); }, 1100);
+      const updateCard = (id, make) => { if(current()) setWhileIdle(document.getElementById(id),make()); };
+      const npc = loadNPCs().then(() => { if(current()) paintMap(); });
+      const card = (load,id,make) => load().then(() => updateCard(id,make)).catch(()=>{});
+      Promise.allSettled([
+        npc, card(loadEvent,'map-event',eventCard), card(loadMissions,'map-missions',missionsHTML),
+        card(loadStory,'map-story',viewStoryCards), card(loadAway,'map-away',awayCard),
+        card(loadHome,'map-home',() => S.home && (S.home.late || S.home.homeless) ? homeCard() : ''),
+        card(loadWorship,'map-worship',worshipStrip), loadCurrency()
+      ]).then(() => { if(current()) { paintMap(); settleDeeds(); } });
       return;
     }
     if (page === 'market') {
       await loadMarket();
+      if (!current()) return;
       app().innerHTML = viewMarket(); bind();
       S.meTimer = setInterval(async () => { try { await loadMe(); const c = document.getElementById('mechip'); if (c) c.textContent = money(S.me.balance); } catch (e) { } }, 10000);
       return;
     }
     if (page === 'bank') {
-      await loadCurrency();
       await loadBank();
+      if (!current()) return;
       app().innerHTML = viewBank(); bind();
       return;
     }
     if (page === 'orders') {
       await loadOrders();
+      if (!current()) return;
       app().innerHTML = viewOrders(); bind();
       return;
     }
     if (page === 'me') {
-      await loadMe();
-      try { await loadHome(); } catch (e) { }
-      try { await loadWorship(); } catch (e) { }
+      await Promise.allSettled([loadMe(),loadHome(),loadWorship()]);
+      if (!current()) return;
       app().innerHTML = viewMe(); bind();
       S.meTimer = setInterval(async () => {
         try {
@@ -2873,26 +2855,31 @@ async function render() {
     }
     if (page === 'invites') {
       await loadInvites();
+      if (!current()) return;
       app().innerHTML = viewInvites(); bind();
       return;
     }
     if (page === 'event') {
       await loadEvent();
+      if (!current()) return;
       app().innerHTML = viewEvent(); bind();
       return;
     }
     if (page === 'board') {
       await loadBoard(parts[1] || S.board.kind);
+      if (!current()) return;
       app().innerHTML = viewBoard(); bind();
       return;
     }
     if (page === 'bl') {
       await loadBL();
+      if (!current()) return;
       app().innerHTML = viewBL(); bind();
       return;
     }
     if (page === 'tech') {
       await loadTech();
+      if (!current()) return;
       app().innerHTML = viewTech(); bind();
       return;
     }
@@ -2900,47 +2887,53 @@ async function render() {
       if (!S.places || !S.places.length) { try { const m = await authed('al_map', {}); S.places = m.places || []; S.me = m.me; } catch (e) { } }
       const r = await authed('al_voice_list', {});
       S.me = r.me; S.voiceList = r;
+      const code = new URLSearchParams(location.search).get('v');
+      if (code && /^[a-z0-9]{6}$/i.test(code)) S.voiceLinkCode = code.toUpperCase();
+      if (!current()) return;
       app().innerHTML = viewVoice(); bind();
       if (!VOICE.timer && VOICE.room) VOICE.timer = setInterval(() => voicePollOnce().catch(() => { }), 1200);
       return;
     }
     if (page === 'dms') {
       await loadDMs();
+      if (!current()) return;
       app().innerHTML = viewDMs(); bind();
       return;
     }
     if (page === 'notices') {
       await loadNotices();
+      if (!current()) return;
       app().innerHTML = viewNotices(); bind();
       return;
     }
     if (page === 'place') {
       if (!S.places.length) await refreshMap();
-      await loadMe();
-      await loadChat();
-      if (parts[1] === 'police') await loadCrimes();
-      try { await loadWorship(); } catch (e) { }
-      try { await loadNPCs(); } catch (e) { }
-      if (isWorshipPlace(parts[1])) { try { await loadWActs(); } catch (e) { } }
-      if (parts[1] === 'kuttab') { try { await loadKuttab(); } catch (e) { } }
-      if (parts[1] === 'clothes') { try { await loadCurrency(); await loadClothes(); } catch (e) { } }
+      await Promise.allSettled([loadMe(),loadChat(),loadNPCs(),
+        parts[1] === 'police' && loadCrimes(),
+        (isWorshipPlace(parts[1]) || parts[1] === 'kuttab') && loadWorship(),
+        isWorshipPlace(parts[1]) && loadWActs(),
+        parts[1] === 'kuttab' && loadKuttab(),
+        parts[1] === 'clothes' && loadClothes()]);
+      if (!current()) return;
       app().innerHTML = viewPlace(parts[1]); bind(); paintVnote();
       S.chatTimer = setInterval(async () => {
         try {
           const r = await authed('al_chat_list', {});
           S.chat = r.messages || [];
           const box = document.getElementById('chatbox');
-          if (box) box.innerHTML = chatHTML();
+          if (current() && box) setWhileIdle(box,chatHTML());
         } catch (e) { }
-      }, 5000);
+      }, 12000);
       return;
     }
+    if (!current()) return;
     app().innerHTML = viewMap(); bind();
   } catch (e) {
+    if (!current()) return;
     if (/الجلسة انتهت|سجّل دخول/.test(e.message)) { hardLogout(); return; }
     app().innerHTML = `${header()}<div class="card" style="margin-top:20px;text-align:center">
       <div style="font-size:24px">⚠️</div><div style="margin-top:8px">${esc(e.message)}</div>
-      <button class="btn ghost" style="margin-top:14px" onclick="location.reload()">جرّب تاني</button></div>`;
+      <button class="btn ghost" style="margin-top:14px" onclick="location.reload()">جرّب تاني</button></div>${S.token ? nav() : ''}`;
   }
 }
 
@@ -2948,6 +2941,8 @@ async function render() {
 function bind() {
   const root = app();
   try { swapEmojiIcons(root); } catch (e) { }
+  if (root._bound === root.firstElementChild) return;
+  root._bound = root.firstElementChild;
   root.querySelectorAll('[data-nav]').forEach((n) => n.addEventListener('click', () => { location.hash = n.dataset.nav; }));
 
   const su = root.querySelector('#f-signup');
@@ -2967,6 +2962,7 @@ function bind() {
     try {
       const code = vc.code.value.trim().toUpperCase();
       const r = await authed('al_voice_join_code', { p_code: code });
+      if (!vc.isConnected) return;
       S.voiceCode = code;
       sheetVoiceConsent(r.room_id, r.name, code);
       b.disabled = false;
@@ -2979,11 +2975,12 @@ function bind() {
     b.disabled = true;
     try {
       const r = await authed('al_voice_create', { p_name: vf.name.value.trim() });
+      if (!vf.isConnected) return;
       S.voiceCode = r.code;
-      await voiceJoin(r.id, vf.name.value.trim());
+      sheetVoiceConsent(r.id, vf.name.value.trim(),r.code);
       const lst = await authed('al_voice_list', {});
       S.voiceList = lst; S.me = lst.me;
-      app().innerHTML = viewVoice(); bind();
+      if (vf.isConnected) { app().innerHTML = viewVoice(); bind(); }
     } catch (err) { toast(err.message, true); b.disabled = false; }
   });
   const pf = root.querySelector('#f-proj');
@@ -2999,7 +2996,7 @@ function bind() {
       S.me = r.me;
       toast('المشروع اتنشر والفلوس اتحجزت');
       await loadTech();
-      app().innerHTML = viewTech(); bind();
+      if (pf.isConnected) { app().innerHTML = viewTech(); bind(); }
     } catch (err) { toast(err.message, true); b.disabled = false; }
   });
   const ch = root.querySelector('#f-chat');
@@ -3033,7 +3030,7 @@ function bind() {
       });
       S.me = r.me;
       toast('حوّلت ' + money(r.amount) + ' لـ ' + r.to);
-      await loadBank(); render();
+      await loadBank(); if (tr.isConnected) render();
     } catch (err) { toast(err.message, true); b.disabled = false; }
   });
 
@@ -3057,31 +3054,41 @@ function bind() {
       const r = await authed('al_borrow', { p_amount: Number(lf.amount.value) });
       S.me = r.me;
       toast('خدت السلفة — سدّدها خلال ٣ أيام');
-      await loadBank(); render();
+      await loadBank(); if (lf.isConnected) render();
     } catch (err) { toast(err.message, true); b.disabled = false; }
   });
 
-  const box = root.querySelector('#mapbox');
-  if (box) box.addEventListener('click', (e) => {
-    const pl = e.target.closest('[data-player]');
-    if (pl) { sheetPlayer(pl.dataset.player); return; }
-    const mp = e.target.closest('[data-place]');
-    if (mp) sheetPlace(mp.dataset.place);
-  });
-
-  root.querySelectorAll('.item[data-player]').forEach((n) => n.addEventListener('click', () => sheetPlayer(n.dataset.player)));
-
-  root.querySelectorAll('[data-act]').forEach((n) => n.addEventListener('click', (e) => {
-    e.preventDefault();
-    act(n.dataset.act, n);
-  }));
 }
 
-/* sheet-level actions (delegated once) */
-document.addEventListener('click', (e) => {
-  const b = e.target.closest('#sheet [data-act]');
-  if (b) { e.preventDefault(); act(b.dataset.act, b); }
+const busyActions = new Set();
+const QUICK = new Set(['back','sound-off','place-sheet','away-close','event-open','offer','voice-open','tech-open','bl-open','enter','sell','buy','logout','voice-join','voice-retry']);
+const releasePress = () => { pressTarget = null; pressUntil = Date.now() + 400; };
+document.addEventListener('pointerdown', e => { pressTarget = e.target; pressUntil = Date.now() + 500; },true);
+document.addEventListener('pointerup', releasePress,true);
+document.addEventListener('pointercancel', releasePress,true);
+document.addEventListener('click', async (e) => {
+  const cl = e.target.closest('#sheet [data-close]');
+  if (cl) { closeSheet(); return; }
+  const b = e.target.closest('#app [data-act],#sheet [data-act]');
+  if (b) {
+    e.preventDefault();
+    const name = b.dataset.act;
+    const key = [location.hash,name,...Object.values(b.dataset)].join('|');
+    if (busyActions.has(key)) return;
+    const waiting = !QUICK.has(name);
+    if (waiting) { busyActions.add(key); b.setAttribute('aria-busy','true'); toast('لحظة، بننفّذ…'); }
+    try { await act(name,b); }
+    finally { busyActions.delete(key); b.removeAttribute('aria-busy'); }
+    return;
+  }
+  const pl = e.target.closest('#mapbox [data-player],#app .item[data-player]');
+  if (pl?.dataset.player) { sheetPlayer(pl.dataset.player); return; }
+  const mp = e.target.closest('#mapbox [data-place]');
+  if (mp) sheetPlace(mp.dataset.place);
 });
+document.addEventListener('submit', (e) => {
+  if (e.target.matches('#app form,#sheet form')) toast('لحظة، بننفّذ…');
+},true);
 document.addEventListener('submit', async (e) => {
   if (e.target.id !== 'f-sell') return;
   e.preventDefault();
@@ -3093,16 +3100,13 @@ document.addEventListener('submit', async (e) => {
       p_details: f.details.value.trim(),
       p_price: Number(f.price.value),
     });
+    if (!f.isConnected) return;
     closeSheet();
     toast('اتعرضت في السوق 🏷️');
-    await loadMarket(); render();
+    const route = location.hash, version = renderVersion;
+    await loadMarket(); if (route === location.hash && version === renderVersion) render();
   } catch (err) { toast(err.message, true); btn.disabled = false; }
 });
 
 window.addEventListener('hashchange', render);
-window.addEventListener('load', async () => {
-  if (S.token) {
-    try { await loadMe(); } catch (e) { }
-  }
-  render();
-});
+window.addEventListener('DOMContentLoaded', () => { stopPlaceAudio(); render(); }, {once:true});
