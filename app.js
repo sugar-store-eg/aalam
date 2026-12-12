@@ -745,6 +745,23 @@ function kuttabCard() {
   </div>`;
 }
 
+function sheetOffer(id) {
+  const l = (S.listings || []).find((x) => String(x.id) === String(id));
+  if (!l) return;
+  openSheet(`<h3>${esc(l.title)}</h3>
+    <div class="between" style="margin-top:6px"><span class="muted small">صاحبه</span><b>${esc(l.seller_name)}</b></div>
+    <div class="between" style="margin-top:6px"><span class="muted small">السعر المطلوب</span><b class="gold">${money(l.price)}</b></div>
+    <div class="divider"></div>
+    <label>عرضك انت</label>
+    <input id="offer-amount" inputmode="decimal" type="number" min="1" step="1" placeholder="0" style="width:100%;padding:12px;border-radius:12px;background:var(--panel3);border:1px solid var(--line);color:inherit">
+    <div class="acts" style="margin-top:12px">
+      <button class="btn primary" data-act="offer-send" data-id="${l.id}">ابعت العرض</button>
+      <button class="btn ghost" data-close="1">بعدين</button>
+    </div>
+    <div id="offer-reply" class="tiny" style="margin-top:12px"></div>
+    <p class="tiny muted" style="margin-top:10px">كل ساكن عنده أقل سعر بيرضى بيه وشخصية مختلفة: واحد بيفاصل كتير، واحد بيسيب بسرعة، وواحد سعره ثابت. لو زوّدت في الفصال أوي ممكن يسيبك فترة.</p>`);
+}
+
 function sheetFaith() {
   const w = S.worship;
   const list = (w && w.faiths) || [];
@@ -898,7 +915,10 @@ function viewMarket() {
           <div class="gold" style="font-weight:800">${money(l.price)}</div>
           ${l.mine
         ? `<div class="tiny muted">${l.status === 'held' ? 'محجوز' : 'معروض'}${l.status === 'active' ? ` · <button class="tiny red" data-act="cancel-listing" data-id="${l.id}">الغي</button>` : ''}</div>`
-        : `<button class="btn sm primary" data-act="buy" data-id="${l.id}" style="margin-top:5px">اشتري</button>`}
+        : (l.npc
+          ? `<button class="btn sm primary" data-act="offer" data-id="${l.id}" style="margin-top:5px">فاصل</button>
+             <div class="tiny muted" style="margin-top:3px">ساكن · يقبل الفصال</div>`
+          : `<button class="btn sm primary" data-act="buy" data-id="${l.id}" style="margin-top:5px">اشتري</button>`)}
         </div>
       </div>`).join('') : `<div class="empty"><span class="em">🛍️</span>مفيش حاجة معروضة دلوقتي — اعرض انت أول واحدة</div>`}
   </div>
@@ -1456,6 +1476,24 @@ async function act(name, el) {
       toast('دخلت ' + r.title + ' — نتيجتك ' + Math.round(r.score));
       await loadEvent();
       app().innerHTML = viewEvent(); bind();
+    } else if (name === 'offer') {
+      sheetOffer(el.dataset.id);
+    } else if (name === 'offer-send') {
+      const box = document.getElementById('offer-amount');
+      const amt = Number(box && box.value);
+      if (!amt || amt <= 0) { toast('اكتب عرضك', true); return; }
+      const r = await authed('al_offer', { p_listing_id: Number(el.dataset.id), p_amount: amt });
+      S.me = r.me || S.me;
+      const out = document.getElementById('offer-reply');
+      if (out) {
+        out.innerHTML = `<div class="card" style="margin:0;padding:10px;border-color:${r.status === 'accepted' ? 'var(--green)' : r.status === 'blocked' ? 'var(--red)' : 'var(--line)'}">
+          <div style="font-weight:700">${r.status === 'accepted' ? 'تم الاتفاق' : r.status === 'countered' ? 'عرض مقابل' : r.status === 'blocked' ? 'سابك' : 'رفض'}</div>
+          <div style="margin-top:4px">${esc(r.message || '')}</div>
+          ${r.status === 'countered' ? `<div class="tiny muted" style="margin-top:6px">لو عايز تقبل: ابعت ${money(r.counter)} تاني.</div>` : ''}
+          ${r.status === 'accepted' ? `<div class="tiny muted" style="margin-top:6px">دفعت ${money(r.amount)} · العمولة ${money(r.fee)}</div>` : ''}
+        </div>`;
+      }
+      if (r.status === 'accepted') { await loadMarket(); render(); }
     } else if (name === 'speak') {
       speak(el.dataset.text || '');
     } else if (name === 'vnote-start') {
