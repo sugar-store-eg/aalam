@@ -636,6 +636,30 @@ async function loadClothes() {
   catch (e) { S.clothes = null; }
 }
 
+function npcInside(key) {
+  const list = (S.npcs || []).filter((n) => n.place === key && !n.moving_to);
+  const coming = (S.npcs || []).filter((n) => n.moving_to === key);
+  if (!list.length && !coming.length) return '';
+  return `<div class="card" style="margin-top:12px">
+    <div class="between"><div><div style="font-weight:800">${ic('people')} ناس من المدينة</div>
+      <div class="tiny muted" style="margin-top:3px">سكان عالم — بيدخلوا المكان وبيعملوا حاجاتهم جوه</div></div>
+      <span class="pill">${list.length} جوه</span></div>
+    <div class="list" style="margin-top:10px">
+      ${list.map((n) => `<div class="item">
+        <div class="av">${faithIcon(n.faith, 18)}</div>
+        <div class="grow"><div class="t">${esc(n.name)}</div>
+          <div class="s">${esc(({ muslim: 'مسلم', christian: 'مسيحي', eastern: 'ديانات شرقية', atheist: 'ملحد', other: 'ديانة تانية' })[n.faith] || '')} · ${n.religiosity === 'devout' ? 'ملتزم' : n.religiosity === 'far' ? 'بعيد' : 'عادي'}</div></div>
+        <div class="end tiny ok">جوه</div>
+      </div>`).join('')}
+      ${coming.map((n) => `<div class="item">
+        <div class="av">${faithIcon(n.faith, 18)}</div>
+        <div class="grow"><div class="t">${esc(n.name)}</div><div class="s">في الطريق للمكان</div></div>
+        <div class="end tiny muted">جاي</div>
+      </div>`).join('')}
+    </div>
+  </div>`;
+}
+
 function clothesCard() {
   const c = S.clothes;
   if (!c) return '';
@@ -1244,6 +1268,7 @@ function viewPlace(key) {
     </div>`).join('') : `<div class="empty"><span class="em">🛡️</span>مفيش بلاغات — البلد هادية</div>`}
   </div>` : ''}
 
+  ${npcInside(key)}
   ${isWorshipPlace(key) ? worshipPlaceCard(key) : ''}
   ${key === 'kuttab' ? kuttabCard() : ''}
   ${key === 'clothes' ? clothesCard() : ''}
