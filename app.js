@@ -2588,7 +2588,7 @@ async function loadDMs() {
 function chatHTML() {
   if (!S.chat.length) return '<div class="empty tiny" style="padding:14px">لسه محدش اتكلم — ابدأ انت</div>';
   return S.chat.map((m) => `<div class="chat-row${S.me && m.player_id === S.me.id ? ' mine' : ''}">
-    <b>${esc(m.name)}</b><span>${esc(m.body)}${vnoteBubble(m.media)}</span><i>${clock(m.created_at)}</i></div>`).join('');
+    <b>${esc(m.name)}${m.npc ? ' <span class="pill" style="font-size:9px;padding:1px 6px">ساكن</span>' : ''}</b><span>${esc(m.body)}${vnoteBubble(m.media)}</span><i>${clock(m.created_at)}</i></div>`).join('');
 }
 
 async function sheetDM(id) {
