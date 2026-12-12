@@ -450,3 +450,8 @@ button.item:active{transform:scale(.995)}
 .ambient .row{display:flex;flex-wrap:wrap;align-items:center;padding-inline-end:8px}
 .ambient .mini-av{margin-inline-end:-7px}
 .ambient .mini-av:last-child{margin-inline-end:0}
+
+/* ---- فويس نوت من ساكن (صوت المتصفح) ---- */
+.npcvoice{display:flex;flex-direction:column;gap:6px;margin-top:4px}
+.npcvoice .btn{width:auto;align-self:flex-start}
+.npcvoice .tiny{line-height:1.5}

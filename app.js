@@ -1456,6 +1456,8 @@ async function act(name, el) {
       toast('دخلت ' + r.title + ' — نتيجتك ' + Math.round(r.score));
       await loadEvent();
       app().innerHTML = viewEvent(); bind();
+    } else if (name === 'speak') {
+      speak(el.dataset.text || '');
     } else if (name === 'vnote-start') {
       await vnoteStart();
     } else if (name === 'vnote-stop') {
@@ -2585,10 +2587,33 @@ async function loadDMs() {
   S.dmUnread = Number(r.unread || 0);
 }
 
+let VOICES = [];
+function loadVoices() { try { VOICES = window.speechSynthesis ? window.speechSynthesis.getVoices() : []; } catch (e) { VOICES = []; } }
+if (window.speechSynthesis) {
+  loadVoices();
+  window.speechSynthesis.onvoiceschanged = loadVoices;
+}
+function speak(text) {
+  if (!text) return;
+  if (!window.speechSynthesis) { toast('المتصفح ده مش بيدعم الصوت', true); return; }
+  try {
+    const u = new SpeechSynthesisUtterance(text);
+    const ar = VOICES.find((v) => /ar[-_]EG/i.test(v.lang)) || VOICES.find((v) => /^ar/i.test(v.lang));
+    if (ar) u.voice = ar;
+    u.lang = ar ? ar.lang : 'ar-EG';
+    u.rate = 0.98;
+    u.pitch = 1;
+    window.speechSynthesis.cancel();
+    window.speechSynthesis.speak(u);
+  } catch (e) { toast('مش قادر أشغّل الصوت', true); }
+}
+
 function chatHTML() {
   if (!S.chat.length) return '<div class="empty tiny" style="padding:14px">لسه محدش اتكلم — ابدأ انت</div>';
   return S.chat.map((m) => `<div class="chat-row${S.me && m.player_id === S.me.id ? ' mine' : ''}">
-    <b>${esc(m.name)}${m.npc ? ' <span class="pill" style="font-size:9px;padding:1px 6px">ساكن</span>' : ''}</b><span>${esc(m.body)}${vnoteBubble(m.media)}</span><i>${clock(m.created_at)}</i></div>`).join('');
+    <b>${esc(m.name)}${m.npc ? ' <span class="pill" style="font-size:9px;padding:1px 6px">ساكن</span>' : ''}</b><span>${m.voice
+      ? `<span class="npcvoice"><button class="btn sm ghost" data-act="speak" data-text="${esc(m.body)}">${ic('chat', 14)} اسمع</button><span class="tiny muted">${esc(m.body)}</span></span>`
+      : esc(m.body)}${vnoteBubble(m.media)}</span><i>${clock(m.created_at)}</i></div>`).join('');
 }
 
 async function sheetDM(id) {
