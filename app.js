@@ -36,6 +36,7 @@ const S = {
   clothes: null,
   money: null,
   npcs: [],
+  town: [],
   voiceList: null,
   away: null,
   home: null,
@@ -950,6 +951,18 @@ function viewBank() {
       </div>
   ${nav()}`;
     }).join('') : `<div class="empty"><span class="em">🧾</span>مفيش حركات لسه</div>`}
+  </div>
+  <div class="sec-title"><h2>حركة المدينة</h2><span class="more">سكان عالم بيعملوا إيه</span></div>
+  <div class="list">
+    ${(S.town || []).length ? S.town.filter((t) => !t.mine).slice(0, 14).map((t) => {
+      const pos = Number(t.amount) >= 0;
+      return `<div class="item">
+        <div class="av">${t.kind === 'income' ? ic('briefcase', 16) : t.kind === 'food' ? ic('cup', 16) : t.kind === 'buy' ? ic('cart', 16) : t.kind === 'clothes' ? ic('shirt', 16) : ic('money', 16)}</div>
+        <div class="grow"><div class="t">${esc(t.who)} · ${esc(t.note || '')}</div>
+          <div class="s">${when(t.at)} · ${clock(t.at)}</div></div>
+        <div class="end ${pos ? 'amt-pos' : 'amt-neg'}">${pos ? '+' : '−'}${fmt(Math.abs(t.amount))}</div>
+      </div>`;
+    }).join('') : `<div class="empty"><span class="em">${ic('people', 30)}</span>لسه مفيش حركة من السكان</div>`}
   </div>`;
 }
 
@@ -2652,7 +2665,8 @@ async function loadMarket() {
   S.me = r.me; S.listings = r.listings || []; S.feed = r.feed || [];
 }
 async function loadBank() {
-  const [r, b, m] = await Promise.all([authed('al_ledger', {}), authed('al_bank_state', {}), authed('al_money_state', {})]);
+  const [r, b, m, t] = await Promise.all([authed('al_ledger', {}), authed('al_bank_state', {}), authed('al_money_state', {}), authed('al_town_ledger', {})]);
+  S.town = (t && t.rows) || [];
   S.me = b.me || r.me; S.ledger = r.rows || [];
   S.loanLimit = b.limit; S.loan = b.loan; S.totals = b.totals || { in: 0, out: 0, count: 0 };
   S.money = { cash: m.cash, bank: m.bank, total: m.total };
