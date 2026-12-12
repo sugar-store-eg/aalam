@@ -2841,6 +2841,7 @@ async function render() {
       await loadChat();
       if (parts[1] === 'police') await loadCrimes();
       try { await loadWorship(); } catch (e) { }
+      try { await loadNPCs(); } catch (e) { }
       if (isWorshipPlace(parts[1])) { try { await loadWActs(); } catch (e) { } }
       if (parts[1] === 'kuttab') { try { await loadKuttab(); } catch (e) { } }
       if (parts[1] === 'clothes') { try { await loadCurrency(); await loadClothes(); } catch (e) { } }
