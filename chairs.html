@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#080b10">
+<title>كراسي الوظايف — عالم</title>
+<link rel="icon" href="icon.svg">
+<link rel="stylesheet" href="styles.css?v=touch-20261212-1">
+<style>
+  .seatbar{height:9px;border-radius:999px;background:#1a2432;overflow:hidden;margin:10px 0 6px;display:flex}
+  .seatbar i{display:block;height:100%;background:linear-gradient(90deg,#e6b95f,#c08f36)}
+  .seatbar b{display:block;height:100%;background:rgba(255,255,255,.07);flex:1}
+  .jobcard{background:var(--panel);border:1px solid var(--line);border-radius:var(--r);padding:14px;margin-top:11px}
+  .jobcard.mine{border-color:rgba(230,185,95,.45);box-shadow:0 0 0 1px rgba(230,185,95,.12) inset}
+  .jobcard .jt{font-weight:800;font-size:15.5px;display:flex;align-items:center;gap:8px}
+  .kv{display:flex;justify-content:space-between;font-size:12.5px;color:var(--muted);padding:3px 0}
+  .kv b{color:var(--ink2);font-weight:700}
+  .tabs{display:flex;gap:7px;margin:16px 0 4px;overflow-x:auto;padding-bottom:2px}
+  .tabs button{flex:0 0 auto;padding:9px 13px;border-radius:12px;background:var(--panel2);border:1px solid var(--line);font-size:12.5px;font-weight:700;color:var(--muted)}
+  .tabs button.on{background:var(--gold-soft);border-color:rgba(230,185,95,.4);color:var(--gold)}
+  .stage{display:flex;gap:11px;padding:11px 0;border-bottom:1px dashed var(--line)}
+  .stage:last-child{border:0}
+  .stage .num{width:26px;height:26px;border-radius:9px;background:var(--panel3);display:grid;place-items:center;font-size:12px;font-weight:800;flex:0 0 auto}
+  .stage.done .num{background:rgba(63,192,138,.16);color:#7fe0b5}
+  .stage.now .num{background:var(--gold-soft);color:var(--gold);border:1px solid rgba(230,185,95,.4)}
+  .stage.next{opacity:.55}
+  .stage .st{font-weight:700;font-size:13.5px}
+  .stage .sd{font-size:11.5px;color:var(--muted);margin-top:2px}
+  .need{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
+  .need span{background:var(--panel2);border:1px solid var(--line);border-radius:9px;padding:3px 8px;font-size:11px;color:var(--ink2)}
+  .need span.bad{color:#f0908d;border-color:rgba(224,96,92,.3)}
+  .need span.ok{color:#7fe0b5;border-color:rgba(63,192,138,.3)}
+  .timer{font-variant-numeric:tabular-nums;font-weight:800;color:var(--gold)}
+  .logrow{display:flex;gap:8px;font-size:12.5px;padding:7px 0;border-bottom:1px solid rgba(255,255,255,.04)}
+  .logrow .t{color:var(--muted);flex:0 0 auto;font-size:11px}
+  .sheet{position:fixed;inset:0;z-index:60;display:grid;align-items:end}
+  .sheet .scrim{position:absolute;inset:0;background:rgba(3,6,10,.72);backdrop-filter:blur(3px)}
+  .sheet .body{position:relative;background:var(--panel);border-radius:22px 22px 0 0;border:1px solid var(--line2);
+    padding:18px 16px calc(20px + env(safe-area-inset-bottom));max-height:88vh;overflow:auto;max-width:520px;margin:0 auto;width:100%}
+  .sheet .grab{width:42px;height:4px;border-radius:9px;background:var(--line2);margin:0 auto 14px}
+  .warnbox{background:rgba(224,96,92,.09);border:1px solid rgba(224,96,92,.3);border-radius:12px;padding:10px 12px;font-size:12.5px;color:#f0b3b1;margin-top:10px}
+  .okbox{background:rgba(63,192,138,.09);border:1px solid rgba(63,192,138,.28);border-radius:12px;padding:10px 12px;font-size:12.5px;color:#a9e7cb;margin-top:10px}
+  .toast{position:fixed;left:50%;transform:translateX(-50%);bottom:22px;background:#16202b;border:1px solid var(--line2);
+    color:var(--ink);padding:12px 16px;border-radius:13px;font-size:13px;z-index:80;max-width:92vw;box-shadow:0 18px 40px -18px #000}
+  .toast.err{border-color:rgba(224,96,92,.45);color:#f3b6b4}
+</style>
+</head>
+<body>
+<div id="app"><div class="card" style="margin-top:30px;text-align:center"><b>كراسي الوظايف</b><div class="muted small" style="margin-top:6px">لحظة…</div></div></div>
+<div id="sheet" class="sheet" hidden></div>
+<div id="toast" class="toast" hidden></div>
+<script src="chairs.js?v=1"></script>
+</body>
+</html>
