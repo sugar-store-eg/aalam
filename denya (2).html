@@ -1,0 +1,289 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0f5132">
+<title>عالم — دنيتك</title>
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;700;900&display=swap" rel="stylesheet">
+<style>
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;padding:0}
+body{font-family:'Cairo',system-ui,-apple-system,'Segoe UI',Tahoma,sans-serif;background:#e9e5db;color:#1a1a1a}
+.app{max-width:430px;margin:0 auto;min-height:100vh;background:#fbf9f4;display:flex;flex-direction:column;position:relative;overflow-x:hidden}
+.bar{position:sticky;top:0;z-index:9;background:#0f5132;color:#fff;padding:11px 14px;display:flex;align-items:center;justify-content:space-between;gap:10px}
+.bar.tw{background:#4a1420}
+.bar .m{font-size:14px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.bar .t{font-size:13px;font-weight:900;background:rgba(255,255,255,.2);padding:3px 10px;border-radius:99px;white-space:nowrap}
+.screen{flex:1;display:flex;flex-direction:column;gap:14px;padding:16px 16px 24px}
+.ob{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;gap:16px;padding:24px 8px}
+.ob .em{font-size:84px;line-height:1}
+.ob h1{font-size:30px;font-weight:900;margin:0}
+.ob p{font-size:19px;font-weight:700;color:#5c554a;margin:0;line-height:1.5}
+.money{background:#0f5132;color:#fff;border-radius:22px;padding:16px 18px 18px;display:flex;flex-direction:column;gap:2px}
+.money.tw{background:#4a1420}
+.money .lab{font-size:14px;font-weight:700;opacity:.85}
+.money .val{font-size:52px;font-weight:900;line-height:1.05;letter-spacing:-1px}
+.money .val small{font-size:20px;font-weight:700;opacity:.85;margin-inline-start:6px}
+.money .pth{font-size:13px;font-weight:700;opacity:.8;margin-top:4px}
+.card{background:#fff;border-radius:20px;padding:14px 16px;box-shadow:0 1px 0 #e6e0d4,0 8px 20px rgba(20,20,10,.05)}
+.rowline{display:flex;align-items:center;justify-content:space-between;font-size:15px;font-weight:700}
+.rowline b{font-size:20px;font-weight:900}
+.gauge{position:relative;height:16px;border-radius:99px;margin-top:10px;background:linear-gradient(to left,#1f7a45 0%,#8fae3a 35%,#d9a300 65%,#b3261e 100%)}
+.needle{position:absolute;top:-7px;width:4px;height:30px;border-radius:3px;background:#111;box-shadow:0 0 0 3px #fff;transform:translateX(50%)}
+.glab{display:flex;justify-content:space-between;font-size:12px;font-weight:700;color:#7a7367;margin-top:6px}
+.risk{margin-top:10px;height:12px;border-radius:99px;background:#eee7da;overflow:hidden}
+.risk i{display:block;height:100%;background:#b3261e;border-radius:99px}
+.doors{display:flex;flex-direction:column;gap:12px;margin-top:auto}
+.door{display:flex;align-items:center;gap:14px;width:100%;border:none;border-radius:20px;padding:16px;background:#fff;text-align:right;font-family:inherit;cursor:pointer;box-shadow:0 1px 0 #e6e0d4,0 8px 18px rgba(20,20,10,.06);transition:transform .06s}
+.door:active{transform:scale(.985)}
+.door .em{font-size:34px;line-height:1}
+.door .tx{display:flex;flex-direction:column;gap:2px;min-width:0}
+.door .t{font-size:19px;font-weight:900}
+.door .d{font-size:13px;font-weight:700;color:#7a7367}
+.door .go{margin-inline-start:auto;font-size:24px;color:#c9c2b4}
+.door.arena{background:#111;color:#fff}
+.door.arena .d{color:#c9c2b4}
+.deal{background:#fff;border-radius:24px;padding:18px;display:flex;flex-direction:column;gap:12px;box-shadow:0 1px 0 #e6e0d4,0 10px 24px rgba(20,20,10,.06)}
+.deal .img{font-size:76px;line-height:1;text-align:center;background:#f4f0e6;border-radius:18px;padding:14px}
+.deal .nm{font-size:22px;font-weight:900;text-align:center}
+.deal .pr{display:flex;justify-content:space-between;font-size:15px;font-weight:700;color:#5c554a}
+.deal .pr b{font-size:17px;font-weight:900;color:#1a1a1a}
+.profit{align-self:center;background:#e7f3ea;color:#0f5132;font-weight:900;font-size:22px;padding:6px 18px;border-radius:99px}
+.warn{background:#fdecea;color:#8c1d18;font-size:14px;font-weight:700;padding:10px 12px;border-radius:14px;text-align:center}
+.btn{width:100%;min-height:64px;border:none;border-radius:18px;font-family:inherit;font-size:20px;font-weight:900;color:#fff;background:#0f5132;cursor:pointer;transition:transform .06s}
+.btn:active{transform:scale(.985)}
+.btn.red{background:#b3261e}
+.btn.dark{background:#111}
+.btn.ghost{background:transparent;color:#7a7367;font-size:16px;min-height:48px}
+.btn:disabled{background:#d8d2c6;color:#8a8377;cursor:default}
+.btns{display:flex;flex-direction:column;gap:10px;margin-top:auto}
+.res{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;gap:14px;padding:10px}
+.res .em{font-size:80px;line-height:1}
+.res h1{font-size:30px;font-weight:900;margin:0}
+.res p{font-size:17px;font-weight:700;color:#5c554a;margin:0;line-height:1.45}
+.res .big{font-size:44px;font-weight:900;color:#0f5132}
+.lines{display:flex;flex-direction:column;gap:6px;width:100%;margin-top:6px}
+.lines div{display:flex;justify-content:space-between;font-size:15px;font-weight:700;background:#fff;padding:11px 14px;border-radius:14px}
+.lines b{font-weight:900}
+.down{color:#b3261e}.up{color:#0f5132}
+.pick{display:flex;flex-direction:column;gap:12px;width:100%}
+.pick button{border:none;border-radius:20px;padding:20px;font-family:inherit;text-align:right;cursor:pointer;display:flex;flex-direction:column;gap:4px}
+.pick .c{background:#e7f3ea;color:#0f5132}
+.pick .x{background:#3a0f18;color:#fff}
+.pick .pt{font-size:22px;font-weight:900}
+.pick .pd{font-size:14px;font-weight:700;opacity:.8}
+</style>
+</head>
+<body>
+<div class="app" id="app"></div>
+<script>
+(function(){
+'use strict';
+var GOAL=2200, START=1200, TURNS=12, KEY='aalam_denya_v2';
+var nf=new Intl.NumberFormat('ar-EG');
+function f(n){return nf.format(Math.round(n));}
+function fresh(){return{money:START,rep:50,risk:0,halal:0,haram:0,jobs:0,left:TURNS,path:'',arena:false,used:false,screen:'ob1',res:null};}
+function load(){try{var raw=localStorage.getItem(KEY);if(!raw)return fresh();var o=JSON.parse(raw);if(!o||typeof o.money!=='number'||!o.screen)return fresh();return o;}catch(e){return fresh();}}
+var s=load();
+function save(){try{localStorage.setItem(KEY,JSON.stringify(s));}catch(e){}}
+var tw=function(){return s.path==='twist';};
+function bar(){
+  var chip=(s.screen==='end')?'خلصت':'فاضلك '+f(s.left);
+  return '<div class="bar'+(tw()?' tw':'')+'"><div class="m">مهمتك: توصل '+f(GOAL)+' ج.م</div><div class="t">'+chip+'</div></div>';
+}
+function moneyCard(){
+  var p=s.path==='clean'?'الطريق النضيف':(s.path==='twist'?'الطريق الملتوي':'');
+  return '<div class="money'+(tw()?' tw':'')+'"><div class="lab">فلوسك</div><div class="val">'+f(s.money)+'<small>ج.م</small></div><div class="pth">'+p+'</div></div>';
+}
+function gauge(){
+  var tot=s.halal+s.haram+s.jobs, good=s.halal+s.jobs, goodPct=tot?Math.round(good*100/tot):50;
+  return '<div class="card"><div class="rowline"><span>سمعتك</span><b>'+f(s.rep)+'</b></div>'+
+    '<div class="gauge"><span class="needle" style="right:'+goodPct+'%"></span></div>'+
+    '<div class="glab"><span>خير</span><span>شر</span></div>'+
+    (s.risk>0?'<div class="rowline" style="margin-top:12px;font-size:14px;color:#8c1d18"><span>خطر الشرطة</span><b style="font-size:16px">'+f(s.risk)+'%</b></div><div class="risk"><i style="width:'+Math.min(100,s.risk)+'%"></i></div>':'')+
+    '</div>';
+}
+function door(a,em,t,d,cls){
+  return '<button class="door '+(cls||'')+'" data-a="'+a+'"><span class="em">'+em+'</span><span class="tx"><span class="t">'+t+'</span><span class="d">'+d+'</span></span><span class="go">‹</span></button>';
+}
+function doors(){
+  var h='';
+  if(tw()){
+    h+=door('black','🕶️','السوق السودا','ربح كبير — سمعة تنزل وخطر يطلع');
+    h+=door('market','🛒','السوق','حلال — ربح صغير وسمعة تطلع');
+  } else {
+    h+=door('market','🛒','السوق','حلال — ربح صغير وسمعة تطلع');
+    h+=door('job','🧰','الشغل','فرصة شغل نضيفة — فلوس وسمعة');
+  }
+  h+=door('house','🏠','بيتك','ارتاح — سمعة تطلع وخطر ينزل');
+  if(!s.used && s.left<=TURNS-4) h+=door('arena','⚔️','الساحة','صفقة واحدة كبيرة — واحد بس بياخدها','arena');
+  return '<div class="doors">'+h+'</div>';
+}
+function strength(){
+  return Math.round(40 + (s.money-START)/25 + s.rep*0.6 - s.risk*0.6 + s.haram*8);
+}
+function render(){
+  var h='',scr=s.screen;
+  if(scr==='ob1'){
+    h='<div class="ob"><div class="em">👤</div><h1>إنت محمد</h1><p>تاجر خضار في سوق حلوان</p></div>'+
+      '<div class="foot btns"><button class="btn" data-a="next1">التالي</button></div>';
+  } else if(scr==='ob2'){
+    h='<div class="ob"><div class="em">🏠</div><h1>دي دنيتك</h1><p>بيت، وفلوس، وسمعة<br>الناس بتشوفك بيها</p></div>'+
+      '<div class="btns"><button class="btn" data-a="next2">التالي</button></div>';
+  } else if(scr==='ob3'){
+    h='<div class="ob"><div class="em">🎯</div><h1>مهمتك</h1><p>توصل بـ '+f(START)+' ج.م لـ '+f(GOAL)+' ج.م<br>في '+f(TURNS)+' قرار</p></div>'+
+      '<div class="btns"><button class="btn" data-a="next3">التالي</button></div>';
+  } else if(scr==='ob4'){
+    h='<div class="ob" style="justify-content:flex-start;padding-top:34px"><div class="em">🚪</div><h1>اختار طريقك</h1><p>الدنيا واحدة — الأبواب اللي تشوفها هي اللي تتغير</p></div>'+
+      '<div class="pick" style="margin-top:auto">'+
+      '<button class="c" data-a="pick:clean"><span class="pt">الطريق النضيف</span><span class="pd">شغل وفرص وتوصيات — ربح على مهله</span></button>'+
+      '<button class="x" data-a="pick:twist"><span class="pt">الطريق الملتوي</span><span class="pd">سوق سودا وفلوس سريعة — وخطر الشرطة</span></button>'+
+      '</div>';
+  } else if(scr==='home'){
+    h=bar()+'<div class="screen">'+moneyCard()+gauge()+doors()+'</div>';
+  } else if(scr==='market'){
+    h=bar()+'<div class="screen">'+moneyCard()+
+      '<div class="deal"><div class="img">🍅</div><div class="nm">كرتونة طماطم</div>'+
+      '<div class="pr"><span>سعرها</span><b>'+f(100)+' ج.م</b></div>'+
+      '<div class="pr"><span>تبيعها بـ</span><b>'+f(130)+' ج.م</b></div>'+
+      '<div class="profit">+'+f(30)+' ج.م</div></div>'+
+      '<div class="btns">'+
+      (s.money>=100?'<button class="btn" data-a="halal">اشتري</button>':'<button class="btn" disabled>معاكش فلوس كفاية</button>')+
+      '<button class="btn ghost" data-a="home">ارجع</button></div></div>';
+  } else if(scr==='black'){
+    h=bar()+'<div class="screen">'+moneyCard()+
+      '<div class="card"><div class="rowline"><span>خطر الشرطة</span><b style="color:#b3261e">'+f(s.risk)+'%</b></div><div class="risk"><i style="width:'+Math.min(100,s.risk)+'%"></i></div></div>'+
+      '<div class="deal"><div class="img">🚬</div><div class="nm">كرتونة سجائر</div>'+
+      '<div class="pr"><span>سعرها</span><b>'+f(200)+' ج.م</b></div>'+
+      '<div class="pr"><span>تبيعها بـ</span><b>'+f(400)+' ج.م</b></div>'+
+      '<div class="profit">+'+f(200)+' ج.م</div>'+
+      '<div class="warn">سمعتك -٥ · الخطر +٢٠ · لو الخطر وصل ١٠٠ هتتدفع غرامة</div></div>'+
+      '<div class="btns">'+
+      (s.money>=200?'<button class="btn red" data-a="haram">اشتري من السوق السودا</button>':'<button class="btn" disabled>معاكش فلوس كفاية</button>')+
+      '<button class="btn ghost" data-a="home">ارجع</button></div></div>';
+  } else if(scr==='job'){
+    h=bar()+'<div class="screen">'+moneyCard()+
+      '<div class="deal"><div class="img">🧰</div><div class="nm">يوم شغل</div>'+
+      '<div class="pr"><span>توصيل طلبيات السوق</span><b>+'+f(100)+' ج.م</b></div>'+
+      '<div class="pr"><span>سمعتك</span><b class="up">+'+f(3)+'</b></div>'+
+      '<div class="pr"><span>الخطر</span><b class="up">-'+f(5)+'</b></div>'+
+      '<div class="profit">+'+f(100)+' ج.م</div></div>'+
+      '<div class="btns"><button class="btn" data-a="work">اشتغل</button>'+
+      '<button class="btn ghost" data-a="home">ارجع</button></div></div>';
+  } else if(scr==='house'){
+    h=bar()+'<div class="screen">'+moneyCard()+
+      '<div class="deal"><div class="img">🛏️</div><div class="nm">ارتاح جولة</div>'+
+      '<div class="pr"><span>سمعتك</span><b class="up">+'+f(4)+'</b></div>'+
+      '<div class="pr"><span>الخطر</span><b class="up">-'+f(18)+'</b></div>'+
+      '<div class="pr"><span>الفلوس</span><b>زي ما هي</b></div>'+
+      '<div class="warn" style="background:#f4f0e6;color:#5c554a">الجولة دي بتاخد قرار من الـ'+f(TURNS)+'</div></div>'+
+      '<div class="btns"><button class="btn" data-a="rest">ارتاح</button>'+
+      '<button class="btn ghost" data-a="home">ارجع</button></div></div>';
+  } else if(scr==='arena'){
+    h=bar()+'<div class="screen">'+
+      '<div class="deal" style="background:#111;color:#fff"><div class="img" style="background:#1f1f1f">⚔️</div>'+
+      '<div class="nm" style="color:#fff">الصفقة الكبيرة</div>'+
+      '<div class="pr" style="color:#c9c2b4"><span>شحنة قمح كاملة</span><b style="color:#fff">+'+f(1200)+' ج.م</b></div>'+
+      '<div class="pr" style="color:#c9c2b4"><span>اللي بيخسر</span><b style="color:#fff">-'+f(300)+' ج.م</b></div>'+
+      '<div class="profit" style="background:#2a2a2a;color:#fff">واحد بس بياخدها</div></div>'+
+      '<div class="card"><div class="rowline"><span>قوتك دلوقتي</span><b>'+f(strength())+'</b></div>'+
+      '<div class="glab" style="margin-top:8px"><span>القوة = فلوسك + سمعتك - خطرك + شغلك</span></div></div>'+
+      '<div class="btns"><button class="btn dark" data-a="fight">ادخل الساحة</button>'+
+      '<button class="btn ghost" data-a="home">مش دلوقتي</button></div></div>';
+  } else if(scr==='result'){
+    var r=s.res||{};
+    h=bar()+'<div class="screen"><div class="res"><div class="em">'+(r.icon||'✅')+'</div><h1>'+(r.title||'')+'</h1><p>'+(r.sub||'')+'</p>'+
+      '<div class="lines">'+(r.lines||[]).map(function(x){return '<div><span>'+x[0]+'</span><b class="'+x[2]+'">'+x[1]+'</b></div>';}).join('')+'</div></div>'+
+      '<div class="btns"><button class="btn" data-a="'+(r.next||'home')+'">'+(r.nextLabel||'كمّل')+'</button></div></div>';
+  } else {
+    var win=s.money>=GOAL;
+    h=bar()+'<div class="screen"><div class="res"><div class="em">'+(win?'🎉':'😮‍💨')+'</div>'+
+      '<h1>'+(win?'وصلت للهدف':'خلصت القرارات')+'</h1>'+
+      '<div class="big">'+f(s.money)+' ج.م</div>'+
+      '<p>'+(win?'عدّيت '+f(GOAL)+' ج.م قبل ما القرارات تخلص':'الهدف كان '+f(GOAL)+' ج.م — فاضل '+f(Math.max(0,GOAL-s.money))+' ج.م')+'</p>'+
+      '<div class="lines"><div><span>صفقات حلال</span><b>'+f(s.halal)+'</b></div><div><span>صفقات سوق سودا</span><b>'+f(s.haram)+'</b></div><div><span>سمعتك</span><b>'+f(s.rep)+'</b></div></div></div>'+
+      '<div class="btns"><button class="btn" data-a="again">من الأول</button></div></div>';
+  }
+  document.getElementById('app').innerHTML=h;
+}
+function pushRes(icon,title,sub,lines){ s.res={icon:icon,title:title,sub:sub,lines:lines}; }
+function finishTurn(){
+  s.left=Math.max(0,s.left-1);
+  if(s.money>=GOAL||s.left<=0){s.res.next='end';s.res.nextLabel='شوف النتيجة';}
+  else {s.res.next='home';s.res.nextLabel='كمّل';}
+  s.screen='result';
+}
+function dealHalal(){
+  if(s.money<100) return;
+  s.money+=30; s.rep=Math.min(100,s.rep+2); s.risk=Math.max(0,s.risk-2); s.halal++;
+  pushRes('✅','كسبت '+f(30)+' ج.م','صفقة حلال — مفيش خطر',[['فلوسك',f(s.money)+' ج.م','up'],['سمعتك',f(s.rep),'up'],['خطر الشرطة',f(s.risk)+'%','']]);
+  finishTurn();
+}
+function dealHaram(){
+  if(s.money<200) return;
+  s.money+=200; s.rep=Math.max(0,s.rep-5); s.risk+=20; s.haram++;
+  var lines=[['فلوسك',f(s.money)+' ج.م','up'],['سمعتك',f(s.rep),'down'],['خطر الشرطة',f(s.risk)+'%','down']];
+  var icon='💰',title='كسبت '+f(200)+' ج.م',sub='صفقة في السوق السودا';
+  if(s.risk>=100){
+    s.risk=40; s.money=Math.max(0,s.money-200); s.rep=Math.max(0,s.rep-5);
+    icon='🚨';title='الشرطة دخلت';sub='غرامة '+f(200)+' ج.م وسمعتك نزلت';
+    lines=[['فلوسك',f(s.money)+' ج.م','down'],['سمعتك',f(s.rep),'down'],['خطر الشرطة',f(s.risk)+'%','']];
+  }
+  pushRes(icon,title,sub,lines); finishTurn();
+}
+function work(){
+  s.money+=100; s.rep=Math.min(100,s.rep+3); s.risk=Math.max(0,s.risk-5); s.jobs++;
+  pushRes('🧰','كسبت '+f(100)+' ج.م','يوم شغل نضيف',[['فلوسك',f(s.money)+' ج.م','up'],['سمعتك',f(s.rep),'up'],['خطر الشرطة',f(s.risk)+'%','']]);
+  finishTurn();
+}
+function rest(){
+  s.rep=Math.min(100,s.rep+4); s.risk=Math.max(0,s.risk-18);
+  pushRes('🛏️','استريحت','الخطر نزل والسمعة طلعت',[['فلوسك',f(s.money)+' ج.م',''],['سمعتك',f(s.rep),'up'],['خطر الشرطة',f(s.risk)+'%','up']]);
+  finishTurn();
+}
+function fight(){
+  var mine=strength(), rival=Math.round(85+Math.random()*20);
+  s.used=true; s.arena=true;
+  var why='اللي حسمها: قوتك '+f(mine)+' والخصم '+f(rival);
+  if(mine>=rival){
+    s.money+=1200; s.rep=Math.min(100,s.rep+10);
+    pushRes('🏆','كسبت الساحة','خدت الصفقة الكبيرة +'+f(1200)+' ج.م',[['قوتك',f(mine),'up'],['قوة الخصم',f(rival),''],['فلوسك',f(s.money)+' ج.م','up']]);
+    s.res.sub=why;
+  } else {
+    s.money=Math.max(0,s.money-300); s.rep=Math.max(0,s.rep-5);
+    pushRes('💀','خسرت الساحة','الصفقة راحت لغيرك — خسرت '+f(300)+' ج.م',[['قوتك',f(mine),'down'],['قوة الخصم',f(rival),''],['فلوسك',f(s.money)+' ج.م','down']]);
+    s.res.sub=why;
+  }
+  if(s.money>=GOAL||s.left<=0){s.res.next='end';s.res.nextLabel='شوف النتيجة';}
+  else {s.res.next='home';s.res.nextLabel='كمّل';}
+  s.screen='result';
+}
+document.addEventListener('click',function(e){
+  var b=e.target.closest('[data-a]'); if(!b) return;
+  var a=b.getAttribute('data-a');
+  if(a==='next1'){s.screen='ob2';}
+  else if(a==='next2'){s.screen='ob3';}
+  else if(a==='next3'){s.screen='ob4';}
+  else if(a.indexOf('pick:')===0){s.path=a.slice(5);s.screen='home';}
+  else if(a==='market'){s.screen='market';}
+  else if(a==='black'){s.screen='black';}
+  else if(a==='job'){s.screen='job';}
+  else if(a==='house'){s.screen='house';}
+  else if(a==='arena'){s.screen='arena';}
+  else if(a==='home'){s.screen='home';}
+  else if(a==='halal'){dealHalal();}
+  else if(a==='haram'){dealHaram();}
+  else if(a==='work'){work();}
+  else if(a==='rest'){rest();}
+  else if(a==='fight'){fight();}
+  else if(a==='end'){s.screen='end';}
+  else if(a==='again'){s=fresh();}
+  save(); render(); window.scrollTo(0,0);
+});
+render();
+})();
+</script>
+</body>
+</html>
