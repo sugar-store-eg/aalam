@@ -136,11 +136,14 @@ function render(){
     h='<div class="ob"><div class="em">🎯</div><h1>مهمتك</h1><p>توصل بـ '+f(START)+' ج.م لـ '+f(GOAL)+' ج.م<br>في '+f(TURNS)+' قرار</p></div>'+
       '<div class="btns"><button class="btn" data-a="next3">التالي</button></div>';
   } else if(scr==='ob4'){
-    h='<div class="ob" style="justify-content:flex-start;padding-top:34px"><div class="em">🚪</div><h1>اختار طريقك</h1><p>الدنيا واحدة — الأبواب اللي تشوفها هي اللي تتغير</p></div>'+
-      '<div class="pick" style="margin-top:auto">'+
+    h='<div class="screen" style="justify-content:center;gap:8px">'+
+      '<div style="text-align:center;padding:6px 0 4px"><div style="font-size:60px;line-height:1">🚪</div>'+
+      '<h1 style="font-size:27px;font-weight:900;margin:10px 0 6px">اختار طريقك</h1>'+
+      '<p style="font-size:16px;font-weight:700;color:#5c554a;margin:0;line-height:1.4">الدنيا واحدة — الأبواب اللي تشوفها هي اللي تتغير</p></div>'+
+      '<div class="pick" style="margin-top:14px">'+
       '<button class="c" data-a="pick:clean"><span class="pt">الطريق النضيف</span><span class="pd">شغل وفرص وتوصيات — ربح على مهله</span></button>'+
       '<button class="x" data-a="pick:twist"><span class="pt">الطريق الملتوي</span><span class="pd">سوق سودا وفلوس سريعة — وخطر الشرطة</span></button>'+
-      '</div>';
+      '</div></div>';
   } else if(scr==='home'){
     h=bar()+'<div class="screen">'+moneyCard()+gauge()+doors()+'</div>';
   } else if(scr==='market'){
@@ -218,29 +221,29 @@ function finishTurn(){
 function dealHalal(){
   if(s.money<100) return;
   s.money+=30; s.rep=Math.min(100,s.rep+2); s.risk=Math.max(0,s.risk-2); s.halal++;
-  pushRes('✅','كسبت '+f(30)+' ج.م','صفقة حلال — مفيش خطر',[['فلوسك',f(s.money)+' ج.م','up'],['سمعتك',f(s.rep),'up'],['خطر الشرطة',f(s.risk)+'%','']]);
+  pushRes('✅','كسبت '+f(30)+' ج.م','صفقة حلال — مفيش خطر',[['فلوسك',f(s.money)+' ج.م','up'],['سمعتك',f(s.rep),'up'],['خطر الشرطة',f(s.risk)+'٪','']]);
   finishTurn();
 }
 function dealHaram(){
   if(s.money<200) return;
   s.money+=200; s.rep=Math.max(0,s.rep-5); s.risk+=20; s.haram++;
-  var lines=[['فلوسك',f(s.money)+' ج.م','up'],['سمعتك',f(s.rep),'down'],['خطر الشرطة',f(s.risk)+'%','down']];
+  var lines=[['فلوسك',f(s.money)+' ج.م','up'],['سمعتك',f(s.rep),'down'],['خطر الشرطة',f(s.risk)+'٪','down']];
   var icon='💰',title='كسبت '+f(200)+' ج.م',sub='صفقة في السوق السودا';
   if(s.risk>=100){
     s.risk=40; s.money=Math.max(0,s.money-200); s.rep=Math.max(0,s.rep-5);
     icon='🚨';title='الشرطة دخلت';sub='غرامة '+f(200)+' ج.م وسمعتك نزلت';
-    lines=[['فلوسك',f(s.money)+' ج.م','down'],['سمعتك',f(s.rep),'down'],['خطر الشرطة',f(s.risk)+'%','']];
+    lines=[['فلوسك',f(s.money)+' ج.م','down'],['سمعتك',f(s.rep),'down'],['خطر الشرطة',f(s.risk)+'٪','']];
   }
   pushRes(icon,title,sub,lines); finishTurn();
 }
 function work(){
   s.money+=100; s.rep=Math.min(100,s.rep+3); s.risk=Math.max(0,s.risk-5); s.jobs++;
-  pushRes('🧰','كسبت '+f(100)+' ج.م','يوم شغل نضيف',[['فلوسك',f(s.money)+' ج.م','up'],['سمعتك',f(s.rep),'up'],['خطر الشرطة',f(s.risk)+'%','']]);
+  pushRes('🧰','كسبت '+f(100)+' ج.م','يوم شغل نضيف',[['فلوسك',f(s.money)+' ج.م','up'],['سمعتك',f(s.rep),'up'],['خطر الشرطة',f(s.risk)+'٪','']]);
   finishTurn();
 }
 function rest(){
   s.rep=Math.min(100,s.rep+4); s.risk=Math.max(0,s.risk-18);
-  pushRes('🛏️','استريحت','الخطر نزل والسمعة طلعت',[['فلوسك',f(s.money)+' ج.م',''],['سمعتك',f(s.rep),'up'],['خطر الشرطة',f(s.risk)+'%','up']]);
+  pushRes('🛏️','استريحت','الخطر نزل والسمعة طلعت',[['فلوسك',f(s.money)+' ج.م',''],['سمعتك',f(s.rep),'up'],['خطر الشرطة',f(s.risk)+'٪','up']]);
   finishTurn();
 }
 function fight(){
